@@ -160,6 +160,7 @@ function App() {
   const autoplayAttemptedFor = useRef<string | null>(null)
   const ffmpegRef = useRef<FFmpeg | null>(null)
   const subtitleExtractionId = useRef(0)
+  const remoteSubtitleRequest = useRef<AbortController | null>(null)
   const restoreCancelled = useRef(false)
 
   useEffect(() => {
@@ -172,6 +173,7 @@ function App() {
     subtitleExtractionId.current += 1
     ffmpegRef.current?.terminate()
     ffmpegRef.current = null
+    remoteSubtitleRequest.current?.abort()
   }, [])
 
   useEffect(() => {
@@ -187,6 +189,7 @@ function App() {
           setMedia({ src: saved.src, title: saved.title, kind: 'link' })
           setUrl(saved.src)
           setSubtitle(saved.subtitle ? createSubtitleTrack(saved.subtitle.blob, saved.subtitle.label) : null)
+          if (!saved.subtitle) void findRemoteSubtitle(saved.src)
           return
         }
 
@@ -288,6 +291,65 @@ function App() {
     ffmpegRef.current = null
   }
 
+  function cancelRemoteSubtitleLookup() {
+    remoteSubtitleRequest.current?.abort()
+    remoteSubtitleRequest.current = null
+  }
+
+  async function findRemoteSubtitle(videoUrl: string) {
+    cancelRemoteSubtitleLookup()
+    const sidecarUrl = new URL(videoUrl)
+    const extension = sidecarUrl.pathname.match(/\.[^./]+$/)?.[0]
+    if (!extension) return
+
+    const controller = new AbortController()
+    remoteSubtitleRequest.current = controller
+    const basePath = sidecarUrl.pathname.slice(0, -extension.length)
+    const label = sidecarUrl.pathname.split('/').at(-1)?.replace(/\.[^.]+$/, '') || sidecarUrl.hostname
+
+    try {
+      for (const sidecarExtension of ['.srt', '.vtt']) {
+        sidecarUrl.pathname = `${basePath}${sidecarExtension}`
+        let response: Response
+        try {
+          response = await fetch(sidecarUrl, { signal: controller.signal })
+        } catch {
+          if (controller.signal.aborted) return
+          continue
+        }
+
+        if (!response.ok) continue
+
+        try {
+          const downloadedText = await response.text()
+          if (controller.signal.aborted) return
+
+          const subtitleText = sidecarExtension === '.srt'
+            ? convertSrtToVtt(downloadedText)
+            : downloadedText
+          if (
+            sidecarExtension === '.vtt' &&
+            !/^(?:\uFEFF)?WEBVTT(?:[ \t].*)?(?:\r?\n|$)/.test(subtitleText)
+          ) {
+            continue
+          }
+
+          setSubtitleSourceText(subtitleText)
+          setSubtitleOffsetSeconds(0)
+          setSubtitle(createSubtitleTrackFromVtt(subtitleText, label))
+          setSubtitleError('')
+          return
+        } catch {
+          if (controller.signal.aborted) return
+        }
+      }
+    } finally {
+      if (remoteSubtitleRequest.current === controller) {
+        remoteSubtitleRequest.current = null
+      }
+    }
+  }
+
   function loadFile(file: File, extractEmbeddedSubtitles = true, handle?: VideoFileHandle) {
     if (!file.type.startsWith('video/') && !videoFileExtension.test(file.name)) {
       setPlayerError('Choose a video file to start watching.')
@@ -295,6 +357,7 @@ function App() {
     }
 
     restoreCancelled.current = true
+    cancelRemoteSubtitleLookup()
     const saved = pendingRestore?.kind === 'file' &&
       pendingRestore.title === file.name &&
       pendingRestore.size === file.size &&
@@ -367,6 +430,7 @@ function App() {
     setSubtitleOffsetSeconds(0)
     setSubtitleSourceText(null)
     cancelSubtitleExtraction()
+    cancelRemoteSubtitleLookup()
     setSubtitle(null)
     setMedia(null)
     void deleteSavedMedia().catch((error: unknown) => {
@@ -402,18 +466,21 @@ function App() {
     setSubtitleOffsetSeconds(0)
     setSubtitleSourceText(null)
     cancelSubtitleExtraction()
+    cancelRemoteSubtitleLookup()
     setSubtitle(null)
     setMedia({
       src: parsedUrl.href,
       title: parsedUrl.pathname.split('/').filter(Boolean).at(-1) || parsedUrl.hostname,
       kind: 'link',
     })
+    void findRemoteSubtitle(parsedUrl.href)
   }
 
   async function loadSubtitleFile(file: File) {
     if (!file) return
 
     cancelSubtitleExtraction()
+    cancelRemoteSubtitleLookup()
     setPlayerNotice('')
     setSubtitleError('')
     if (!media) {
@@ -616,6 +683,7 @@ function App() {
       return null
     })
     cancelSubtitleExtraction()
+    cancelRemoteSubtitleLookup()
     void (async () => {
       try {
         const [track, handle] = await Promise.all([

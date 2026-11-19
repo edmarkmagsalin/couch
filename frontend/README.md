@@ -11,6 +11,7 @@ From this directory, install dependencies with `pnpm install`, then start the de
 - Choose a local video file or drag it onto the player.
 - Load or drop a local `.srt` subtitle file after loading a video, or drop one video and one SRT together. Their filenames do not need to match. The player converts SRT to WebVTT in your browser; use the native video controls to toggle captions.
 - Paste a direct `http://` or `https://` video URL, such as an MP4 or WebM file.
+- For remote videos, Couch checks the same URL path with `.srt` and then `.vtt` extensions and loads the first subtitle it can read. The video server must allow cross-origin requests for subtitle lookup; missing subtitles are ignored.
 - Videos attempt to play automatically after loading. If the browser blocks autoplay, press Play in the built-in controls.
 
 ## Restore media after reload
