@@ -71,6 +71,7 @@ function createSubtitleTrackFromVtt(vttText: string, label: string, offsetSecond
 const videoFileExtension = /\.(mp4|webm|ogg|ogv|mov|m4v|mkv|avi)$/i
 const videoVolumeStorageKey = 'couch-video-volume'
 const videoMutedStorageKey = 'couch-video-muted'
+const initialUrlParam = new URLSearchParams(window.location.search).get('url')?.trim() || null
 
 function getStoredVideoVolume(): number | null {
   try {
@@ -153,7 +154,7 @@ function App() {
   const [isDragging, setIsDragging] = useState(false)
   const [isNavOpen, setIsNavOpen] = useState(false)
   const [pendingRestore, setPendingRestore] = useState<PersistedMedia | null>(null)
-  const [persistenceReady, setPersistenceReady] = useState(false)
+  const [persistenceReady, setPersistenceReady] = useState(initialUrlParam === null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const subtitleInputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -181,7 +182,15 @@ function App() {
   }, [subtitle])
 
   useEffect(() => {
+    if (initialUrlParam) loadRemoteUrl(initialUrlParam)
+  }, [])
+
+  useEffect(() => {
     let cancelled = false
+    if (initialUrlParam) {
+      return () => { cancelled = true }
+    }
+
     void readSavedMedia()
       .then(async (saved) => {
         if (!saved || cancelled || restoreCancelled.current) return
@@ -438,25 +447,25 @@ function App() {
     })
   }
 
-  function handleUrlSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const trimmedUrl = url.trim()
+  function loadRemoteUrl(trimmedUrl: string): boolean {
+    setPersistenceReady(true)
     let parsedUrl: URL
 
     try {
       parsedUrl = new URL(trimmedUrl)
     } catch {
       setUrlError('Enter a valid link to a video file.')
-      return
+      return false
     }
 
     if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
       setUrlError('Video links must start with http:// or https://.')
-      return
+      return false
     }
 
     restoreCancelled.current = true
     setPendingRestore(null)
+    setUrl(parsedUrl.href)
     setUrlError('')
     setPlayerError('')
     setSubtitleError('')
@@ -474,6 +483,12 @@ function App() {
       kind: 'link',
     })
     void findRemoteSubtitle(parsedUrl.href)
+    return true
+  }
+
+  function handleUrlSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    loadRemoteUrl(url.trim())
   }
 
   async function loadSubtitleFile(file: File) {
