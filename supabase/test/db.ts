@@ -7,6 +7,9 @@ const SUPABASE_STUB = `
   create schema auth; create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  create schema cron;
+  create function cron.schedule(name text, schedule text, command text) returns bigint
+    language sql as 'select 1::bigint';
   create schema realtime;
   create table realtime.messages (extension text);
   alter table realtime.messages enable row level security;
@@ -22,7 +25,9 @@ export async function createDb() {
   await db.exec(SUPABASE_STUB);
   const migrations = new URL('../migrations/', import.meta.url);
   for (const file of readdirSync(migrations).sort()) {
-    await db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+    const sql = readFileSync(new URL(file, migrations), 'utf8');
+    // PGlite has no pg_cron: the stub above stands in for it.
+    await db.exec(sql.replace('create extension if not exists pg_cron;', ''));
   }
   return db;
 }

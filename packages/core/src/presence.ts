@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readHost, type Membership } from './membership';
-import { resolveHost } from './room';
+import { resolveHost, STATUS_CHECK_INTERVAL_MS } from './room';
 import type { ClientType, Participant } from './types';
 
 type Presence = Omit<Participant, 'id'> & { joinedAt: string };
@@ -58,19 +58,31 @@ export async function connectPresence(
     queue = queue.then(refresh).catch(onError);
   };
 
+  // Keeps a room in use from expiring.
+  const touch = () => {
+    void Promise.resolve(client.rpc('touch_room', { code }))
+      .then(({ error }) => { if (error) onError(error); })
+      .catch(onError);
+  };
+  const heartbeat = setInterval(touch, STATUS_CHECK_INTERVAL_MS);
+
   channel
     .on('presence', { event: 'sync' }, schedule)
     // The message is only a hint: the host is always read from the database.
     .on('broadcast', { event: 'host' }, schedule)
     .subscribe((status, error) => {
       // Also runs after a reconnect, which needs tracking again.
-      if (status === 'SUBSCRIBED') void channel.track(me).catch(onError);
+      if (status === 'SUBSCRIBED') {
+        touch();
+        void channel.track(me).catch(onError);
+      }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') onError(error ?? new Error(status));
     });
 
   return {
     channel,
     disconnect: async () => {
+      clearInterval(heartbeat);
       await client.removeChannel(channel);
     },
   };

@@ -70,6 +70,22 @@ describe('access', () => {
     expect(await claim(ANA)).toEqual({ ok: false });
   });
 
+  it('expires only rooms idle for 24 hours', async () => {
+    const age = () => db.exec("update rooms set last_active_at = now() - interval '25 hours'");
+    const rooms = async () => (await db.query('select code from rooms')).rows.length;
+    await age();
+    await as(EVE, "select touch_room('abc123')");
+    await as(ANA, "select touch_room('abc123')");
+    await db.exec('select private.expire_rooms()');
+    expect(await rooms()).toBe(1);
+
+    await age();
+    await as(EVE, "select touch_room('abc123')");
+    await db.exec('begin; select private.expire_rooms()');
+    expect(await rooms()).toBe(0);
+    await db.exec('rollback');
+  });
+
   it('removes access after leaving', async () => {
     await as(BEN, 'delete from room_members where user_id = auth.uid()');
     expect((await as(BEN, 'select * from messages')).rows).toEqual([]);

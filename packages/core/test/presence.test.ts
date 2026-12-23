@@ -25,14 +25,15 @@ async function setup(online: Record<string, string>) {
     rpc,
     channel: () => channel,
     realtime: { setAuth: async () => {} },
+    removeChannel: async () => 'ok',
   } as unknown as SupabaseClient;
   const onChange = vi.fn();
 
-  await connectPresence(client, { code: 'abc123', userId: 'ben', username: 'Ben', host: 'Ana' }, {
+  const room = await connectPresence(client, { code: 'abc123', userId: 'ben', username: 'Ben', host: 'Ana' }, {
     clientType: 'extension', onChange, onError: vi.fn(),
   });
   sync();
-  return { rpc, onChange, channel };
+  return { rpc, onChange, channel, room };
 }
 
 describe('presence', () => {
@@ -40,6 +41,18 @@ describe('presence', () => {
     const { onChange, channel } = await setup({ ben: 'Ben', cy: 'Cy' });
     await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ host: 'Ben' })));
     expect(channel.send).toHaveBeenCalledOnce();
+  });
+
+  it('refreshes room activity until disconnected', async () => {
+    vi.useFakeTimers();
+    const { rpc, room } = await setup({ ana: 'Ana', ben: 'Ben' });
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(rpc).toHaveBeenCalledWith('touch_room', { code: 'abc123' });
+    rpc.mockClear();
+    await room.disconnect();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(rpc).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('keeps a host who is online', async () => {
