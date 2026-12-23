@@ -32,12 +32,12 @@ beforeAll(async () => {
 describe('access', () => {
   it('lets members chat and read', async () => {
     await send(ANA, 'Ana', 'm1');
-    expect((await as(BEN, 'select * from messages')).rows).toHaveLength(1);
+    expect((await as(BEN, "select * from messages where sender <> 'System'")).rows).toHaveLength(1);
     await as(BEN, "insert into message_seen (room_code, message_id, username) values ('abc123', 'm1', 'Ben')");
   });
 
   it('announces only the message id, on the private room channel', async () => {
-    const sent = await db.query("select * from realtime.sent where payload->>'id' is not null");
+    const sent = await db.query("select * from realtime.sent where payload->>'id' = 'm1'");
     expect(sent.rows).toEqual([{ payload: { id: 'm1' }, event: 'message', topic: 'room:abc123', private: true }]);
   });
 
@@ -99,6 +99,21 @@ describe('access', () => {
     await db.exec('begin; select private.expire_rooms()');
     expect(await rooms()).toBe(0);
     await db.exec('rollback');
+  });
+
+  it('announces extensions joining and the new host, not remotes', async () => {
+    await db.exec("delete from messages; delete from room_members where username = 'Ben'");
+    expect((await db.query('select * from messages')).rows).toEqual([]);
+
+    await as(EVE, "select join_room('abc123', 'Eve', 'extension')");
+    await as(EVE, "select join_room('abc123', 'Eve', 'extension')");
+    await db.exec("update rooms set host_name = 'Eve'");
+    await as(EVE, 'delete from room_members where user_id = auth.uid()');
+    const after = await db.query<{ body: string }>('select body from messages order by seq');
+    expect(after.rows.map(({ body }) => body)).toEqual([
+      'Eve joined the party.', 'Eve is now the room host.', 'Eve left the party.',
+    ]);
+    await as(BEN, "select join_room('abc123', 'Ben', 'remote')");
   });
 
   it('removes access after leaving', async () => {
