@@ -15,7 +15,8 @@
     "frontend:build": "pnpm --dir frontend build",
     "frontend:preview": "pnpm --dir frontend preview",
     "lint": "oxlint",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
   },
   "keywords": [],
   "author": "",
