@@ -8,3 +8,5 @@ export * from './membership';
 export * from './supabase';
 export * from './presence';
 export * from './messages';
+export * from './seen';
+export * from './typing';

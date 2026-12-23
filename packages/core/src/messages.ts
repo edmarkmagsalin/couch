@@ -6,7 +6,7 @@ import type { ChatMessage, ReplyReference } from './types';
 export const MESSAGE_MAX_LENGTH = 2000;
 
 const DUPLICATE_KEY = '23505';
-const COLUMNS = 'id, sender, body, reply_to, highlighted_usernames, created_at';
+const COLUMNS = 'id, sender, body, reply_to, highlighted_usernames, created_at, message_seen(username)';
 
 interface MessageRow {
   id: string;
@@ -15,6 +15,7 @@ interface MessageRow {
   reply_to: ReplyReference | null;
   highlighted_usernames: string[];
   created_at: string;
+  message_seen: { username: string }[];
 }
 
 function toMessage(row: MessageRow): ChatMessage {
@@ -24,6 +25,7 @@ function toMessage(row: MessageRow): ChatMessage {
     sender: row.sender,
     text: row.body,
     time: Date.parse(row.created_at),
+    seenBy: row.message_seen.map(({ username }) => username),
     ...(replyTo ? { replyTo } : {}),
     ...(row.highlighted_usernames.length ? { highlightedUsernames: row.highlighted_usernames } : {}),
   };
@@ -65,7 +67,10 @@ export async function sendMessage(
   if (error && error.code !== DUPLICATE_KEY) throw error;
 }
 
-/** Calls `onMessage` for each new message, including this device's own. */
+/**
+ * Calls `onMessage` for each new message, including this device's own, and again
+ * when someone sees it. Combine the results with `mergeMessages`.
+ */
 export function followMessages(
   client: SupabaseClient,
   channel: RealtimeChannel,
@@ -73,14 +78,16 @@ export function followMessages(
   onMessage: (message: ChatMessage) => void,
   onError: (error: unknown) => void,
 ): void {
-  async function load(id: string) {
+  async function load(ids: string[]) {
     const { data, error } = await client
-      .from('messages').select(COLUMNS).eq('room_code', code).eq('id', id).maybeSingle();
+      .from('messages').select(COLUMNS).eq('room_code', code).in('id', ids);
     if (error) throw error;
-    if (data) onMessage(toMessage(data as MessageRow));
+    (data as MessageRow[]).map(toMessage).forEach(onMessage);
   }
 
   channel.on('broadcast', { event: 'message' }, ({ payload }) => {
-    if (typeof payload?.id === 'string') void load(payload.id).catch(onError);
+    const ids = [payload?.id, ...(Array.isArray(payload?.ids) ? payload.ids : [])]
+      .filter((id): id is string => typeof id === 'string');
+    if (ids.length) void load(ids).catch(onError);
   });
 }

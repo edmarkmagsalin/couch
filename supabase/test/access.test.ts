@@ -37,8 +37,18 @@ describe('access', () => {
   });
 
   it('announces only the message id, on the private room channel', async () => {
-    const sent = await db.query('select * from realtime.sent');
+    const sent = await db.query("select * from realtime.sent where payload->>'id' is not null");
     expect(sent.rows).toEqual([{ payload: { id: 'm1' }, event: 'message', topic: 'room:abc123', private: true }]);
+  });
+
+  it('announces seen messages once', async () => {
+    await db.exec('delete from message_seen; delete from realtime.sent');
+    const mark = () => as(BEN, `insert into message_seen (room_code, message_id, username)
+      values ('abc123', 'm1', 'Ben') on conflict do nothing`);
+    await mark();
+    await mark();
+    const sent = await db.query('select payload from realtime.sent where payload is not null');
+    expect(sent.rows).toEqual([{ payload: { ids: ['m1'] } }]);
   });
 
   it('hides everything from outsiders', async () => {
