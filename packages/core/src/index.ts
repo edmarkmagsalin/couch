@@ -11,3 +11,4 @@ export * from './messages';
 export * from './seen';
 export * from './typing';
 export * from './playback';
+export * from './activity';

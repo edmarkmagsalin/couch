@@ -130,6 +130,29 @@ describe('access', () => {
     ]);
   });
 
+  it('pauses for everyone on a trigger word', async () => {
+    await as(ANA, "select set_playback('abc123', 10, 'playing')");
+    await db.exec('delete from realtime.sent');
+    await as(BEN, `insert into messages (room_code, id, user_id, sender, body)
+      values ('abc123', 'w2', '${BEN}', 'Ben', 'Wait lang')`);
+    const sent = await db.query<{ payload: { status: string; timestamp: number; by: null } }>(
+      "select payload from realtime.sent where event = 'playback'");
+    expect(sent.rows).toHaveLength(1);
+    expect(sent.rows[0]?.payload).toMatchObject({ status: 'paused', by: null });
+    expect(sent.rows[0]?.payload.timestamp).toBeGreaterThanOrEqual(10);
+  });
+
+  it('writes playback messages for members only', async () => {
+    await expect(as(EVE, "select log_media('abc123', 'Up')")).rejects.toThrow();
+    await as(BEN, "select log_playback('abc123', 'pause', 3725.9)");
+    await as(BEN, "select log_playback('abc123', 'seek', 65)");
+    await as(BEN, "select log_media('abc123', ' Up ')");
+    const { rows } = await db.query<{ body: string }>('select body from messages order by seq desc limit 3');
+    expect(rows.map(({ body }) => body).reverse()).toEqual([
+      'Ben paused playback at 1:02:05.', 'Ben changed the playback time at 1:05.', 'Ben is playing "Up".',
+    ]);
+  });
+
   it('removes access after leaving', async () => {
     await as(BEN, 'delete from room_members where user_id = auth.uid()');
     expect((await as(BEN, 'select * from messages')).rows).toEqual([]);
