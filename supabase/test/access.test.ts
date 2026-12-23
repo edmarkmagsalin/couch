@@ -62,6 +62,14 @@ describe('access', () => {
     expect((await as(ANA, 'select * from messages')).rows).toHaveLength(50);
   });
 
+  it('moves the host once, and only for members', async () => {
+    const claim = async (uid: string) =>
+      (await as(uid, "select claim_host('abc123', 'Ana') as ok")).rows[0];
+    expect(await claim(EVE)).toEqual({ ok: false });
+    expect(await claim(BEN)).toEqual({ ok: true });
+    expect(await claim(ANA)).toEqual({ ok: false });
+  });
+
   it('removes access after leaving', async () => {
     await as(BEN, 'delete from room_members where user_id = auth.uid()');
     expect((await as(BEN, 'select * from messages')).rows).toEqual([]);

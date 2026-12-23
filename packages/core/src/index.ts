@@ -6,3 +6,4 @@ export * from './sync';
 export * from './auth';
 export * from './membership';
 export * from './supabase';
+export * from './presence';

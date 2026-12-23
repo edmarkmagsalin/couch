@@ -18,7 +18,7 @@ export interface JoinOptions {
   clientType: ClientType;
 }
 
-async function readHost(client: SupabaseClient, code: string): Promise<string> {
+export async function readHost(client: SupabaseClient, code: string): Promise<string> {
   const { data, error } = await client.from('rooms').select('host_name').eq('code', code).single();
   if (error) throw error;
   return data.host_name;
