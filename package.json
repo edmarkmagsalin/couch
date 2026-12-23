@@ -2,7 +2,6 @@
   "name": "couch",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "backend": "node backend/server.js",
     "remote:prepare": "node scripts/prepare-remote.mjs",
@@ -12,10 +11,11 @@
     "extension:build-qr": "vite build --config qr.config.js",
     "package": "node --env-file-if-exists=.env scripts/package.mjs",
     "release": "node scripts/release.mjs",
-    "test": "echo \"Error: no test specified\" && exit 1",
     "frontend:dev": "pnpm --dir frontend dev",
     "frontend:build": "pnpm --dir frontend build",
-    "frontend:preview": "pnpm --dir frontend preview"
+    "frontend:preview": "pnpm --dir frontend preview",
+    "lint": "oxlint",
+    "typecheck": "pnpm -r typecheck"
   },
   "keywords": [],
   "author": "",
@@ -44,7 +44,12 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "concurrently": "^10.0.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.0"
+    "typescript": "catalog:",
+    "vite": "^8.3.0",
+    "oxlint": "catalog:"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24"
   }
 }
