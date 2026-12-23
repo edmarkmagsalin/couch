@@ -1,18 +1,13 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { createDb } from './db';
 
-const migrations = new URL('../migrations/', import.meta.url);
-const db = new PGlite();
+let db: PGlite;
 const count = async (table: string) =>
   (await db.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]?.n;
 
 beforeAll(async () => {
-  // Stand-in for the table Supabase Auth provides.
-  await db.exec('create schema auth; create table auth.users (id uuid primary key);');
-  for (const file of readdirSync(migrations).sort()) {
-    await db.exec(readFileSync(new URL(file, migrations), 'utf8'));
-  }
+  db = await createDb();
 });
 
 describe('schema', () => {

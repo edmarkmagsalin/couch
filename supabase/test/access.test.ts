@@ -1,0 +1,69 @@
+import type { PGlite } from '@electric-sql/pglite';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createDb } from './db';
+
+const ANA = '00000000-0000-0000-0000-000000000001';
+const BEN = '00000000-0000-0000-0000-000000000002';
+const EVE = '00000000-0000-0000-0000-000000000003';
+let db: PGlite;
+
+/** Runs one statement the way the API would for a signed-in user. */
+async function as(uid: string, sql: string, topic = 'room:abc123') {
+  await db.exec(`set test.uid = '${uid}'; set test.topic = '${topic}'; set role authenticated`);
+  try {
+    return await db.query(sql);
+  } finally {
+    await db.exec('reset role');
+  }
+}
+
+const send = (uid: string, sender: string, id: string) =>
+  as(uid, `insert into messages (room_code, id, user_id, sender, body)
+    values ('abc123', '${id}', '${uid}', '${sender}', 'hi')`);
+
+beforeAll(async () => {
+  db = await createDb();
+  await db.exec(`insert into auth.users values ('${ANA}'), ('${BEN}'), ('${EVE}')`);
+  await as(ANA, "select create_room('abc123', 'Ana', 'extension')");
+  await as(BEN, "select join_room('abc123', 'Ben', 'remote')");
+  await db.exec("insert into realtime.messages values ('broadcast')");
+});
+
+describe('access', () => {
+  it('lets members chat and read', async () => {
+    await send(ANA, 'Ana', 'm1');
+    expect((await as(BEN, 'select * from messages')).rows).toHaveLength(1);
+    await as(BEN, "insert into message_seen (room_code, message_id, username) values ('abc123', 'm1', 'Ben')");
+  });
+
+  it('hides everything from outsiders', async () => {
+    for (const table of ['rooms', 'room_members', 'messages', 'message_seen', 'realtime.messages']) {
+      expect((await as(EVE, `select * from ${table}`)).rows).toEqual([]);
+    }
+    await expect(send(EVE, 'Eve', 'm2')).rejects.toThrow();
+    await expect(as(EVE, "insert into realtime.messages values ('broadcast')")).rejects.toThrow();
+  });
+
+  it('allows the room channel only', async () => {
+    expect((await as(BEN, 'select * from realtime.messages')).rows).toHaveLength(1);
+    expect((await as(BEN, 'select * from realtime.messages', 'room:zzz999')).rows).toEqual([]);
+  });
+
+  it('blocks impersonation, host changes and direct joins', async () => {
+    await expect(send(BEN, 'Ana', 'm3')).rejects.toThrow();
+    await expect(as(BEN, "update rooms set host_name = 'Ben'")).rejects.toThrow();
+    await expect(as(EVE, `insert into room_members values ('abc123', '${EVE}', 'Eve', 'remote')`)).rejects.toThrow();
+    await expect(as(EVE, "select join_room('abc123', 'System', 'remote')")).rejects.toThrow();
+    await expect(as(EVE, "select join_room('nope00', 'Eve', 'remote')")).rejects.toThrow('Room does not exist');
+  });
+
+  it('keeps pruning when a member sends', async () => {
+    for (let i = 0; i < 52; i += 1) await send(ANA, 'Ana', `p${i}`);
+    expect((await as(ANA, 'select * from messages')).rows).toHaveLength(50);
+  });
+
+  it('removes access after leaving', async () => {
+    await as(BEN, 'delete from room_members where user_id = auth.uid()');
+    expect((await as(BEN, 'select * from messages')).rows).toEqual([]);
+  });
+});
