@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Couch 2.0 spike",
+  "version": "0.0.1",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_title": "Show or hide the Couch spike" },
+  "background": { "service_worker": "background.js" }
+}
