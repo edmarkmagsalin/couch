@@ -116,6 +116,20 @@ describe('access', () => {
     await as(BEN, "select join_room('abc123', 'Ben', 'remote')");
   });
 
+  it('lets only members change playback, and announces it', async () => {
+    await db.exec('delete from realtime.sent');
+    await expect(as(EVE, "select set_playback('abc123', 5, 'playing')")).rejects.toThrow();
+    await expect(as(BEN, 'update rooms set position_seconds = 9')).rejects.toThrow();
+    await as(BEN, "select set_playback('abc123', 5, 'playing')");
+    await as(BEN, "select set_playback('abc123', 30)");
+    const sent = await db.query<{ payload: object }>(
+      "select payload from realtime.sent where event = 'playback'");
+    expect(sent.rows.map(({ payload }) => payload)).toMatchObject([
+      { status: 'playing', timestamp: 5, by: BEN },
+      { status: 'playing', timestamp: 30, by: BEN },
+    ]);
+  });
+
   it('removes access after leaving', async () => {
     await as(BEN, 'delete from room_members where user_id = auth.uid()');
     expect((await as(BEN, 'select * from messages')).rows).toEqual([]);
