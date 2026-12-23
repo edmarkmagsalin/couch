@@ -15,6 +15,9 @@ const SUPABASE_STUB = `
   alter table realtime.messages enable row level security;
   create function realtime.topic() returns text language sql stable
     as $$ select current_setting('test.topic', true) $$;
+  create table realtime.sent (payload jsonb, event text, topic text, private boolean);
+  create function realtime.send(payload jsonb, event text, topic text, private boolean) returns void
+    language sql as 'insert into realtime.sent values ($1, $2, $3, $4)';
   grant usage on schema public, auth, realtime to anon, authenticated;
   grant select, insert on realtime.messages to authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated;

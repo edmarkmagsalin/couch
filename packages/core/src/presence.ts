@@ -15,13 +15,15 @@ export interface PresenceOptions {
   clientType: ClientType;
   onChange: (state: RoomState) => void;
   onError: (error: unknown) => void;
+  /** Runs on every (re)connect. Reload history here to catch up. */
+  onConnected?: () => void;
 }
 
 /** Shows this device as online, follows who else is, and hands over the host. */
 export async function connectPresence(
   client: SupabaseClient,
   { code, userId, username }: Membership,
-  { clientType, onChange, onError }: PresenceOptions,
+  { clientType, onChange, onError, onConnected }: PresenceOptions,
 ) {
   // Database time, so join order doesn't depend on device clocks.
   const member = await client
@@ -74,6 +76,7 @@ export async function connectPresence(
       // Also runs after a reconnect, which needs tracking again.
       if (status === 'SUBSCRIBED') {
         touch();
+        onConnected?.();
         void channel.track(me).catch(onError);
       }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') onError(error ?? new Error(status));

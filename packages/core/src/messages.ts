@@ -1,0 +1,86 @@
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import { CHAT_HISTORY_LIMIT, normalizeReply } from './chat';
+import type { Membership } from './membership';
+import type { ChatMessage, ReplyReference } from './types';
+
+export const MESSAGE_MAX_LENGTH = 2000;
+
+const DUPLICATE_KEY = '23505';
+const COLUMNS = 'id, sender, body, reply_to, highlighted_usernames, created_at';
+
+interface MessageRow {
+  id: string;
+  sender: string;
+  body: string;
+  reply_to: ReplyReference | null;
+  highlighted_usernames: string[];
+  created_at: string;
+}
+
+function toMessage(row: MessageRow): ChatMessage {
+  const replyTo = normalizeReply(row.reply_to);
+  return {
+    id: row.id,
+    sender: row.sender,
+    text: row.body,
+    time: Date.parse(row.created_at),
+    ...(replyTo ? { replyTo } : {}),
+    ...(row.highlighted_usernames.length ? { highlightedUsernames: row.highlighted_usernames } : {}),
+  };
+}
+
+/** Adds or replaces messages by id, oldest first, keeping the newest 50. */
+export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const byId = new Map([...current, ...incoming].map((message) => [message.id, message]));
+  return [...byId.values()].sort((a, b) => a.time - b.time).slice(-CHAT_HISTORY_LIMIT);
+}
+
+export async function fetchHistory(client: SupabaseClient, code: string): Promise<ChatMessage[]> {
+  const { data, error } = await client
+    .from('messages').select(COLUMNS).eq('room_code', code)
+    .order('seq', { ascending: false }).limit(CHAT_HISTORY_LIMIT);
+  if (error) throw error;
+  return (data as MessageRow[]).reverse().map(toMessage);
+}
+
+export interface OutgoingMessage {
+  /** Make it once per message and reuse it when retrying. */
+  id: string;
+  text: string;
+  replyTo?: ReplyReference | null;
+}
+
+export async function sendMessage(
+  client: SupabaseClient,
+  { code, userId, username }: Membership,
+  { id, text, replyTo }: OutgoingMessage,
+): Promise<void> {
+  if (!text.trim()) throw new Error('Message is empty');
+  if (text.length > MESSAGE_MAX_LENGTH) throw new Error('Message is too long');
+
+  const { error } = await client.from('messages').insert({
+    room_code: code, id, user_id: userId, sender: username, body: text, reply_to: normalizeReply(replyTo),
+  });
+  // A duplicate id means an earlier attempt already arrived.
+  if (error && error.code !== DUPLICATE_KEY) throw error;
+}
+
+/** Calls `onMessage` for each new message, including this device's own. */
+export function followMessages(
+  client: SupabaseClient,
+  channel: RealtimeChannel,
+  code: string,
+  onMessage: (message: ChatMessage) => void,
+  onError: (error: unknown) => void,
+): void {
+  async function load(id: string) {
+    const { data, error } = await client
+      .from('messages').select(COLUMNS).eq('room_code', code).eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (data) onMessage(toMessage(data as MessageRow));
+  }
+
+  channel.on('broadcast', { event: 'message' }, ({ payload }) => {
+    if (typeof payload?.id === 'string') void load(payload.id).catch(onError);
+  });
+}

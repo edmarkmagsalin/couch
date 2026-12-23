@@ -36,6 +36,11 @@ describe('access', () => {
     await as(BEN, "insert into message_seen (room_code, message_id, username) values ('abc123', 'm1', 'Ben')");
   });
 
+  it('announces only the message id, on the private room channel', async () => {
+    const sent = await db.query('select * from realtime.sent');
+    expect(sent.rows).toEqual([{ payload: { id: 'm1' }, event: 'message', topic: 'room:abc123', private: true }]);
+  });
+
   it('hides everything from outsiders', async () => {
     for (const table of ['rooms', 'room_members', 'messages', 'message_seen', 'realtime.messages']) {
       expect((await as(EVE, `select * from ${table}`)).rows).toEqual([]);

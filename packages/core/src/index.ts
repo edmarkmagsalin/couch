@@ -7,3 +7,4 @@ export * from './auth';
 export * from './membership';
 export * from './supabase';
 export * from './presence';
+export * from './messages';
