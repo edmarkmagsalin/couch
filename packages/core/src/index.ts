@@ -12,3 +12,5 @@ export * from './seen';
 export * from './typing';
 export * from './playback';
 export * from './activity';
+export * from './player';
+export * from './requests';
