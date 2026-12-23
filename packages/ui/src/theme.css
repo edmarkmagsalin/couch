@@ -1,0 +1,95 @@
+/* Import after "tailwindcss". */
+@source "./";
+
+/* :host covers the extension's Shadow DOM. */
+:root,
+:host {
+  color-scheme: light dark;
+
+  --background: light-dark(#f4f4f7, #09090b);
+  --foreground: light-dark(#18181b, #fafafa);
+  --card: light-dark(rgb(255 255 255 / 55%), rgb(39 39 42 / 50%));
+  --card-foreground: var(--foreground);
+  --popover: light-dark(#ffffff, #18181b);
+  --popover-foreground: var(--foreground);
+  --primary: #e50914;
+  --primary-foreground: #ffffff;
+  --secondary: light-dark(rgb(24 24 27 / 6%), rgb(255 255 255 / 8%));
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: light-dark(#55555e, #b4b4bd);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --destructive: light-dark(#b42318, #f97066);
+  --border: light-dark(rgb(24 24 27 / 12%), rgb(255 255 255 / 12%));
+  --input: var(--border);
+  --ring: #e50914;
+  --glow-red: light-dark(rgb(229 9 20 / 28%), rgb(229 9 20 / 40%));
+  --glow-violet: light-dark(rgb(91 75 214 / 28%), rgb(91 75 214 / 40%));
+}
+
+:root[data-theme='light'],
+:host([data-theme='light']) {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'],
+:host([data-theme='dark']) {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  /* Below 16px, iOS zooms the page when a field gets focus. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+@utility glass {
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/* Soft colour behind the glass surfaces. Put it on an empty, aria-hidden element. */
+@utility backdrop-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 10% 8%, var(--glow-red), transparent 45%),
+    radial-gradient(circle at 95% 75%, var(--glow-violet), transparent 50%);
+}

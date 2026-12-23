@@ -315,6 +315,28 @@ importers:
         specifier: ^4.0.0
         version: 4.1.12(@types/node@26.6.1)(vite@8.4.5(@types/node@26.6.1))
 
+  packages/ui:
+    dependencies:
+      lucide-react:
+        specifier: ^1.47.0
+        version: 1.47.0(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      react:
+        specifier: ^19.3.0
+        version: 19.3.1
+      tailwindcss:
+        specifier: ^4.0.0
+        version: 4.3.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: ^4.0.0
+        version: 4.1.12(@types/node@26.6.1)(vite@8.4.5(@types/node@26.6.1))
+
 packages:
 
   '@ffmpeg/core@0.12.10':
@@ -1535,6 +1557,9 @@ packages:
     resolution: {integrity: sha512-SS+jx45GF1QjgEXQx4NJZV9ImqmO2NPz5FNsIHrsDjh2YsHnawpan7SNQ1o8NuhrbHZy9AZhIoCUiCeaW/C80g==}
     engines: {node: '>=18'}
 
+  tailwindcss@4.3.5:
+    resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
+
   tinybench@2.9.0:
     resolution: {integrity: sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==}
 
@@ -2441,6 +2466,10 @@ snapshots:
     dependencies:
       react: 19.3.0
 
+  lucide-react@1.47.0(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+
   magic-string@0.30.21:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -2793,6 +2822,8 @@ snapshots:
       ansi-regex: 6.3.0
 
   supports-color@10.2.2: {}
+
+  tailwindcss@4.3.5: {}
 
   tinybench@2.9.0: {}
 
