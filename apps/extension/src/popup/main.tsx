@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
-import { initTheme } from '@couch/ui';
 import { createRoot } from 'react-dom/client';
+import { connectTheme } from '../theme-storage';
 import { Popup } from './Popup';
 import './popup.css';
 
-initTheme(document.documentElement);
-createRoot(document.getElementById('root')!).render(<Popup />);
+void connectTheme(document.documentElement).then(({ storage }) => {
+  createRoot(document.getElementById('root')!).render(<Popup themeStorage={storage} />);
+});

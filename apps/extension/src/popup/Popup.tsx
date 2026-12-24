@@ -1,6 +1,6 @@
 import { createRoom, joinRoom, leaveRoom, type Membership } from '@couch/core';
-import { Button, Card, Lobby, ThemeToggle } from '@couch/ui';
-import { LogOut, MonitorPause, MonitorPlay } from 'lucide-react';
+import { Button, Card, Lobby, ThemeToggle, type ThemeStorage } from '@couch/ui';
+import { LogOut, MonitorPause, MonitorPlay, PanelRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { TAB_KEY, type SyncedTab } from '../messages';
 import { clearRoom, readName, readRoom, saveRoom } from '../room-store';
@@ -12,7 +12,7 @@ const messageOf = (error: unknown) =>
 
 const options = (username: string) => ({ username, clientType: 'extension' as const });
 
-export function Popup() {
+export function Popup({ themeStorage }: { themeStorage: ThemeStorage }) {
   // `undefined` while storage is being read.
   const [room, setRoom] = useState<Membership | null>();
   const [name, setName] = useState('');
@@ -98,6 +98,16 @@ export function Popup() {
     }
   }
 
+  async function togglePanel() {
+    setError('');
+    try {
+      if (activeTab === null) throw new Error('No tab');
+      await chrome.scripting.executeScript({ target: { tabId: activeTab }, files: ['panel.js'] });
+    } catch {
+      setError('This page doesn’t allow extensions.');
+    }
+  }
+
   // A status left over from another room says nothing about this one.
   const live = status && status.code === room?.code ? status : null;
   const names = live?.online.map((name) => (name === live.host ? `${name} (host)` : name)).join(', ');
@@ -108,7 +118,7 @@ export function Popup() {
       <div className="flex flex-col gap-3 p-3">
         <header className="flex items-center justify-between">
           <strong className="text-xl text-primary">couch</strong>
-          <ThemeToggle />
+          <ThemeToggle storage={themeStorage} />
         </header>
         {room === null && <Lobby initialName={name} initialCode="" busy={busy} error={error} onEnter={enter} />}
         {room && (
@@ -136,6 +146,9 @@ export function Popup() {
             <Button variant={syncingThis ? 'glass' : 'default'} onClick={() => void toggleSync()}>
               {syncingThis ? <MonitorPause aria-hidden="true" /> : <MonitorPlay aria-hidden="true" />}
               {syncingThis ? 'Stop syncing this tab' : 'Sync this tab'}
+            </Button>
+            <Button variant="glass" onClick={() => void togglePanel()}>
+              <PanelRight aria-hidden="true" />Show or hide panel
             </Button>
             <output className="text-sm text-destructive">{error}</output>
           </>
