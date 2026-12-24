@@ -14,3 +14,4 @@ export * from './playback';
 export * from './activity';
 export * from './player';
 export * from './requests';
+export * from './positions';

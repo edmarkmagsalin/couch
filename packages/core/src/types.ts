@@ -22,6 +22,19 @@ export interface ReplyReference {
   text: string;
 }
 
+export interface PlayerPosition {
+  username: string;
+  /** `null` when unavailable. */
+  timestamp: number | null;
+}
+
+export interface PositionCheck {
+  heading: string;
+  /** The furthest behind user, when a sync is worth offering. */
+  syncTarget: string | null;
+  positions: PlayerPosition[];
+}
+
 export interface ChatMessage {
   id?: string;
   sender: string;
@@ -30,4 +43,5 @@ export interface ChatMessage {
   seenBy?: string[];
   replyTo?: ReplyReference;
   highlightedUsernames?: string[];
+  positionCheck?: PositionCheck;
 }

@@ -153,6 +153,25 @@ describe('access', () => {
     ]);
   });
 
+  it('posts positions once per interval and syncs the room', async () => {
+    const check = () => as(BEN, `select log_positions('abc123',
+      '[{"username":"Ana","timestamp":65},{"username":"Ben","timestamp":null},{"username":"Zed","timestamp":1}]',
+      'Ana', false)`);
+    await db.exec("update rooms set host_name = 'Ana'; delete from messages");
+    await check();
+    await check();
+    const posted = await db.query<{ body: string }>('select body from messages');
+    expect(posted.rows).toEqual([{ body: 'Status check every 5 mins\nAna (host): 1:05\nBen: unavailable' }]);
+
+    await db.exec('delete from realtime.sent');
+    await expect(as(EVE, "select sync_room('abc123', 'Ana', 1)")).rejects.toThrow();
+    await as(BEN, "select sync_room('abc123', 'Ana', 65)");
+    const sent = await db.query("select payload from realtime.sent where event = 'playback'");
+    expect(sent.rows).toMatchObject([{ payload: { status: 'playing', timestamp: 65, by: null } }]);
+    await expect(as(BEN, `insert into messages (room_code, id, user_id, sender, body, data)
+      values ('abc123', 'x', '${BEN}', 'Ben', 'hi', '{}')`)).rejects.toThrow();
+  });
+
   it('removes access after leaving', async () => {
     await as(BEN, 'delete from room_members where user_id = auth.uid()');
     expect((await as(BEN, 'select * from messages')).rows).toEqual([]);

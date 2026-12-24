@@ -1,12 +1,12 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { CHAT_HISTORY_LIMIT, normalizeReply } from './chat';
 import type { Membership } from './membership';
-import type { ChatMessage, ReplyReference } from './types';
+import type { ChatMessage, PositionCheck, ReplyReference } from './types';
 
 export const MESSAGE_MAX_LENGTH = 2000;
 
 const DUPLICATE_KEY = '23505';
-const COLUMNS = 'id, sender, body, reply_to, highlighted_usernames, created_at, message_seen(username)';
+const COLUMNS = 'id, sender, body, reply_to, highlighted_usernames, created_at, data, message_seen(username)';
 
 interface MessageRow {
   id: string;
@@ -15,6 +15,7 @@ interface MessageRow {
   reply_to: ReplyReference | null;
   highlighted_usernames: string[];
   created_at: string;
+  data: (PositionCheck & { kind: 'positions' }) | null;
   message_seen: { username: string }[];
 }
 
@@ -27,6 +28,9 @@ function toMessage(row: MessageRow): ChatMessage {
     time: Date.parse(row.created_at),
     seenBy: row.message_seen.map(({ username }) => username),
     ...(replyTo ? { replyTo } : {}),
+    ...(row.data?.kind === 'positions'
+      ? { positionCheck: { heading: row.data.heading, syncTarget: row.data.syncTarget, positions: row.data.positions } }
+      : {}),
     ...(row.highlighted_usernames.length ? { highlightedUsernames: row.highlighted_usernames } : {}),
   };
 }
