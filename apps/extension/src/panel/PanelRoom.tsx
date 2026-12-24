@@ -1,11 +1,13 @@
 import type { Membership } from '@couch/core';
 import { Button, cn, Lobby } from '@couch/ui';
-import { Copy, LogOut } from 'lucide-react';
+import { Copy, LogOut, QrCode } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { readName, readRoom } from '../room-store';
 import { readStatus, STATUS_KEY, type Status } from '../status';
 import { PanelChat } from './PanelChat';
+import { remoteLink } from './remote-link';
+import { RoomQr } from './RoomQr';
 
 /** The lobby, or the room this browser is in. Follows changes made in the popup too. */
 export function PanelRoom({ wide }: { wide: boolean }) {
@@ -16,6 +18,7 @@ export function PanelRoom({ wide }: { wide: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [qr, setQr] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -42,6 +45,7 @@ export function PanelRoom({ wide }: { wide: boolean }) {
     setBusy(true);
     setError('');
     setNote('');
+    setQr(false);
     try {
       const reply: PanelReply = await chrome.runtime.sendMessage(request);
       setError(reply.error ?? '');
@@ -79,9 +83,12 @@ export function PanelRoom({ wide }: { wide: boolean }) {
   const live = status?.code === room.code ? status : null;
   const names = live?.online.map((user) => (user === live.host ? `${user} (host)` : user)).join(', ');
 
+  // No button until there is a web address to open.
+  const link = remoteLink(import.meta.env.VITE_WEB_URL, room.username, room.code);
+
   return (
     <div className={cn('flex min-h-0 flex-1', wide ? 'flex-row' : 'flex-col')}>
-      <div className={cn('flex items-center gap-2 p-2', wide ? 'w-52 shrink-0 flex-wrap content-start border-r' : 'border-b')}>
+      <div className={cn('flex flex-wrap items-center gap-2 p-2', wide ? 'w-52 shrink-0 content-start overflow-auto border-r' : 'border-b')}>
         <div className={cn('min-w-0', wide ? 'basis-full' : 'flex-1')}>
           <h1 className="font-semibold">Room {room.code}</h1>
           <output className="block text-sm break-words text-muted-foreground">
@@ -94,12 +101,21 @@ export function PanelRoom({ wide }: { wide: boolean }) {
         >
           <Copy aria-hidden="true" />
         </Button>
+        {link && (
+          <Button
+            variant="glass" size="icon" aria-label="Show QR code" title="Show QR code"
+            aria-expanded={qr} onClick={() => setQr(!qr)}
+          >
+            <QrCode aria-hidden="true" />
+          </Button>
+        )}
         <Button
           variant="glass" size="icon" aria-label="Leave room" title="Leave room" disabled={busy}
           onClick={() => void ask({ type: 'room', action: 'leave' })}
         >
           <LogOut aria-hidden="true" />
         </Button>
+        {qr && link && <RoomQr link={link} username={room.username} />}
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <output className="px-3 pt-2 text-sm text-muted-foreground">{error || note}</output>

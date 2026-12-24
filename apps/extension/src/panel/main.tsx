@@ -4,6 +4,7 @@ import { toShadowCss } from '../shadow-css';
 import type { PanelRequest } from '../panel-messages';
 import css from '../styles.css?inline';
 import { connectTheme } from '../theme-storage';
+import { guardKeys } from './key-guard';
 import { Panel } from './Panel';
 
 const TAG = 'couch-panel';
@@ -32,6 +33,7 @@ async function open() {
   for (const type of ['keydown', 'keyup', 'keypress']) {
     host.addEventListener(type, (event) => event.stopPropagation());
   }
+  const unguard = guardKeys(host);
   remember(true);
 
   let closed = false;
@@ -39,6 +41,7 @@ async function open() {
   const close = () => {
     closed = true;
     remember(false);
+    unguard();
     cleanUp();
     host.remove();
   };
