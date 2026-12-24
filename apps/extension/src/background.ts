@@ -112,7 +112,7 @@ const connect = createConnector(async (next: Membership) => {
   const asker = connectRequests(open.channel, next);
   requests = asker;
   servePlayer(asker, tabPlayer);
-  followMessages(getClient(), open.channel, next.code, (message) => chat.add(next.code, [message]), fail);
+  followMessages(getClient(), open.channel, next.code, (message) => chat.arrive(next.code, message), fail);
   offset = await measureClockOffset(getClient()).catch(() => 0);
   followPlayback(open.channel, next.userId, (state, own) => {
     if (!own) port?.postMessage({ type: 'apply', state: toVideo(state) });

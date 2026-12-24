@@ -1,10 +1,11 @@
 import { parseSeekCommand, type ChatMessage, type Membership, type OutgoingMessage } from '@couch/core';
-import { Button, ChatView } from '@couch/ui';
+import { Button, ChatView, newMessageId } from '@couch/ui';
 import { Clock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { after } from './cleared';
+import { fly, isReaction, REACTIONS } from './reactions';
 import { SyncBar } from './SyncBar';
 import { NONE_UNREAD, summarize, unreadMessages, type Unread } from './unread';
 
@@ -31,6 +32,7 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
   const [typing, setTyping] = useState<string[]>([]);
   const link = useRef<chrome.runtime.Port | null>(null);
   const read = useRef(new Set<string>());
+  const root = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -46,6 +48,11 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
     }
   }
   const sync = (username: string) => void act({ type: 'positions', action: 'sync', username });
+  // Not `act`: reactions can be tapped quickly, one after another.
+  const react = (text: string) => {
+    setProblem('');
+    void send({ id: newMessageId(), text, replyTo: null }).catch((error: Error) => setProblem(error.message));
+  };
   const seek = (seconds: number) => void act({ type: 'seek', seconds });
 
   const signal = (message: ChatSignal) => {
@@ -69,6 +76,8 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
         if (update.code !== room.code) return;
         setMessages(update.messages);
         setTyping(update.typing);
+        const layer = root.current?.getRootNode();
+        if (layer && update.fresh && isReaction(update.fresh)) fly(layer, update.fresh.text.trim());
       });
       // The service worker restarted: connect again.
       port.onDisconnect.addListener(() => {
@@ -107,7 +116,7 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
   useEffect(() => () => onUnread(NONE_UNREAD), []);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={root} className="flex min-h-0 flex-1 flex-col">
       <SyncBar
         messages={messages} username={room.username} busy={busy} problem={problem}
         onCheck={() => void act({ type: 'positions', action: 'check' })} onSync={sync}
@@ -116,12 +125,24 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
         className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
         username={room.username} messages={shown} onSync={sync} onSeek={seek}
         actions={(
-          <Button
-            variant="glass" size="icon" disabled={busy} aria-label="Share video time" title="Share video time"
-            onClick={() => void act({ type: 'share-time' })}
-          >
-            <Clock aria-hidden="true" />
-          </Button>
+          <>
+            <div className="flex min-w-0 flex-1 flex-wrap">
+              {REACTIONS.map((emoji) => (
+                <Button
+                  key={emoji} variant="ghost" size="icon" className="size-8 text-lg" aria-label={`React with ${emoji}`}
+                  onClick={() => react(emoji)}
+                >
+                  {emoji}
+                </Button>
+              ))}
+            </div>
+            <Button
+              variant="glass" size="icon" disabled={busy} aria-label="Share video time" title="Share video time"
+              onClick={() => void act({ type: 'share-time' })}
+            >
+              <Clock aria-hidden="true" />
+            </Button>
+          </>
         )}
         // Commands from v1.18, never sent: `/remote` shows the QR code, `/seek+m:ss` moves the room.
         onSend={async (message) => {

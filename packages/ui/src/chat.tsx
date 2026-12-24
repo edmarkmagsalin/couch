@@ -7,7 +7,7 @@ import { cn } from './lib/cn';
 import { Messages } from './messages';
 
 // `crypto.randomUUID` is missing on plain http, such as a phone testing over the LAN.
-const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+export const newMessageId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 export interface ChatViewProps {
   username: string;
@@ -48,7 +48,7 @@ export function ChatView({
     if (sending || !text.trim()) return;
     setSending(true);
     setError('');
-    id.current ||= newId();
+    id.current ||= newMessageId();
     try {
       await onSend({
         id: id.current,

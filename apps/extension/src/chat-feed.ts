@@ -6,6 +6,8 @@ export interface ChatUpdate {
   messages: ChatMessage[];
   /** Other people typing right now. */
   typing: string[];
+  /** A message that has just arrived. Sent once, never with history. */
+  fresh?: ChatMessage;
 }
 
 /** What a panel tells the service worker over the same port. */
@@ -36,6 +38,15 @@ export function createChatFeed(
     publish();
   };
 
+  /** A message announced by the room, which may also be an old one that was just seen. */
+  function arrive(code: string, message: ChatMessage) {
+    if (code !== state.code) return;
+    const known = state.messages.some(({ id }) => id === message.id);
+    state = { ...state, messages: mergeMessages(state.messages, [message]) };
+    const update = known ? state : { ...state, fresh: message };
+    listeners.forEach((listener) => listener(update));
+  }
+
   async function load() {
     const { code } = state;
     if (!code || !listeners.size) return;
@@ -44,6 +55,7 @@ export function createChatFeed(
 
   return {
     add,
+    arrive,
     load,
     /** Pass an empty code after leaving. */
     setRoom(code: string) {

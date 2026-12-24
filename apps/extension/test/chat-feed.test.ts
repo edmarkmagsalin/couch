@@ -31,4 +31,15 @@ describe('chat feed', () => {
     expect(typer.mock.calls).toEqual([[true], [false]]);
     expect(markSeen).toHaveBeenCalledWith([]);
   });
+
+  it('marks a message as fresh only when it first arrives', () => {
+    const listener = vi.fn();
+    const feed = createChatFeed(async () => [], vi.fn(async () => {}), vi.fn());
+    feed.setRoom('abc123');
+    feed.listen(listener);
+    feed.arrive('abc123', message('1'));
+    expect(listener.mock.lastCall![0].fresh).toEqual(message('1'));
+    feed.arrive('abc123', message('1'));
+    expect(listener.mock.lastCall![0].fresh).toBeUndefined();
+  });
 });
