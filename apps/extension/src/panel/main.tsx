@@ -4,6 +4,7 @@ import { toShadowCss } from '../shadow-css';
 import type { PanelRequest } from '../panel-messages';
 import css from '../styles.css?inline';
 import { connectTheme } from '../theme-storage';
+import { followFullscreen } from './fullscreen';
 import { guardKeys } from './key-guard';
 import { Panel } from './Panel';
 
@@ -16,7 +17,7 @@ const remember = (open: boolean) => {
   void chrome.runtime.sendMessage(message).catch(() => {});
 };
 
-/** Everything lives inside one element, so it can later move into a fullscreen player. */
+/** Everything lives inside one element, so it can move into a fullscreen player. */
 async function open() {
   const host = document.createElement(TAG);
   host.style.cssText = 'position:relative;z-index:2147483647';
@@ -34,6 +35,7 @@ async function open() {
     host.addEventListener(type, (event) => event.stopPropagation());
   }
   const unguard = guardKeys(host);
+  const unfollow = followFullscreen(host);
   remember(true);
 
   let closed = false;
@@ -42,6 +44,7 @@ async function open() {
     closed = true;
     remember(false);
     unguard();
+    unfollow();
     cleanUp();
     host.remove();
   };
