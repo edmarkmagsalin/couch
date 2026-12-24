@@ -9,6 +9,7 @@ import { createConnector } from './connector';
 import { PORT_NAME, TAB_KEY, type FromTab, type SyncedTab, type VideoState } from './messages';
 import { readRoom } from './room-store';
 import { writeStatus, type Status } from './status';
+import { servePanel } from './panel-host';
 import { createTabPlayer } from './tab-player';
 import { createTabSync } from './tab-sync';
 
@@ -197,6 +198,7 @@ chrome.storage.local.onChanged.addListener((changes) => {
 // Wakes the worker again if the browser stopped it, or after a failed attempt.
 chrome.alarms.onAlarm.addListener(sync);
 void chrome.alarms.create(ALARM, { periodInMinutes: 1 });
+servePanel();
 chrome.runtime.onStartup.addListener(sync);
 chrome.runtime.onInstalled.addListener(sync);
 sync();

@@ -1,12 +1,19 @@
 /// <reference types="vite/client" />
 import { createRoot } from 'react-dom/client';
 import { toShadowCss } from '../shadow-css';
+import type { PanelRequest } from '../panel-messages';
 import css from '../styles.css?inline';
 import { connectTheme } from '../theme-storage';
 import { Panel } from './Panel';
 
 const TAG = 'couch-panel';
 const CLOSE = 'couch-close';
+
+/** Lets the service worker bring the panel back after a new page. */
+const remember = (open: boolean) => {
+  const message: PanelRequest = { type: 'panel', open };
+  void chrome.runtime.sendMessage(message).catch(() => {});
+};
 
 /** Everything lives inside one element, so it can later move into a fullscreen player. */
 async function open() {
@@ -21,10 +28,17 @@ async function open() {
   // Added before waiting, so a second click finds it.
   document.documentElement.append(host);
 
+  // Typing here shouldn't trigger the site's shortcuts.
+  for (const type of ['keydown', 'keyup', 'keypress']) {
+    host.addEventListener(type, (event) => event.stopPropagation());
+  }
+  remember(true);
+
   let closed = false;
   let cleanUp = () => {};
   const close = () => {
     closed = true;
+    remember(false);
     cleanUp();
     host.remove();
   };

@@ -1,5 +1,6 @@
 import { Button, ThemeToggle, type ThemeStorage, type ThemeTarget } from '@couch/ui';
 import { X } from 'lucide-react';
+import { PanelRoom } from './PanelRoom';
 
 interface PanelProps {
   host: ThemeTarget;
@@ -7,7 +8,7 @@ interface PanelProps {
   onClose: () => void;
 }
 
-/** The empty panel. Lobby and chat go in the body. */
+/** The panel’s frame. */
 export function Panel({ host, storage, onClose }: PanelProps) {
   return (
     <aside
@@ -22,7 +23,7 @@ export function Panel({ host, storage, onClose }: PanelProps) {
           <X aria-hidden="true" />
         </Button>
       </header>
-      <p className="p-3 text-muted-foreground">Lobby and chat are coming next.</p>
+      <PanelRoom />
     </aside>
   );
 }
