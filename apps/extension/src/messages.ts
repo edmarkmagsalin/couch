@@ -6,7 +6,10 @@ export const TAB_KEY = 'couch-tab';
 
 export interface SyncedTab {
   id: number;
-  /** A host's first choice of tab sets the room from the video, not the other way round. */
+  /**
+   * Just chosen. The host's video then sets the room, and a guest's video
+   * starts at the host's position.
+   */
   publish: boolean;
 }
 

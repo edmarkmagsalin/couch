@@ -1,7 +1,8 @@
 import {
-  connectPresence, connectRequests, currentPosition, fetchPlayback, followPlayback, listUsernames,
-  logMediaChange, logPlaybackAction, measureClockOffset, publishVolume, servePlayer, setPlayback,
-  type Membership, type PlaybackState,
+  checkPositions, connectPresence, connectRequests, currentPosition, fetchJoinState, fetchPlayback,
+  followPlayback, listUsernames, logMediaChange, logPlaybackAction, measureClockOffset, publishVolume,
+  REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback,
+  type Membership, type Participant, type PlaybackState, type Requests,
 } from '@couch/core';
 import { getClient } from './client';
 import { createConnector } from './connector';
@@ -31,6 +32,10 @@ const tabPlayer = createTabPlayer((message) => {
   return port !== null;
 });
 
+let requests: Requests | null = null;
+/** Settles when the channel can hear replies, or after giving up on it. */
+let subscribed = Promise.resolve();
+
 /** Keeps the remote's slider in step. `null` means there is no video. */
 const shareVolume = (volume: number | null) => {
   if (channel && live) void publishVolume(channel, live, volume).catch(fail);
@@ -46,6 +51,12 @@ const room = () => {
 
 const tabSync = createTabSync({
   roomState: async () => toVideo(await fetchPlayback(getClient(), room())),
+  joinState: async () => {
+    await subscribed;
+    if (!live || !requests) throw new Error('Not connected to a room');
+    const membership = { ...live, host: status.host };
+    return toVideo(await fetchJoinState(getClient(), requests, membership, offset));
+  },
   setPlayback: (timestamp, state) => setPlayback(getClient(), room(), timestamp, state),
   logAction: (action, timestamp) => logPlaybackAction(getClient(), room(), action, timestamp),
   logMedia: (title) => logMediaChange(getClient(), room(), title),
@@ -60,10 +71,20 @@ const connect = createConnector(async (next: Membership) => {
   live = null;
   channel = null;
   update({ code: next.code, online: [], host: next.host, problem: '' });
+  let participants: Participant[] = [];
+  let ready = () => {};
+  subscribed = new Promise((resolve) => {
+    ready = resolve;
+    setTimeout(resolve, REPLY_TIMEOUT_MS);
+  });
   const open = await connectPresence(getClient(), next, {
     clientType: 'extension',
-    onChange: ({ participants, host }) => update({ online: listUsernames(participants, host), host }),
+    onChange: (state) => {
+      participants = state.participants;
+      update({ online: listUsernames(participants, state.host), host: state.host });
+    },
     onConnected: () => {
+      ready();
       update({ problem: '' });
       // Catches up after a reconnect.
       if (live && port) void tabSync.apply();
@@ -71,7 +92,9 @@ const connect = createConnector(async (next: Membership) => {
     onError: fail,
   });
   // Before any waiting, so early requests aren't missed.
-  servePlayer(connectRequests(open.channel, next), tabPlayer);
+  const asker = connectRequests(open.channel, next);
+  requests = asker;
+  servePlayer(asker, tabPlayer);
   offset = await measureClockOffset(getClient()).catch(() => 0);
   followPlayback(open.channel, next.userId, (state, own) => {
     if (!own) port?.postMessage({ type: 'apply', state: toVideo(state) });
@@ -79,7 +102,25 @@ const connect = createConnector(async (next: Membership) => {
   live = next;
   channel = open.channel;
   if (port) void tabSync.apply();
-  return open;
+
+  // The database drops a second report, if the host's remote is also open.
+  const stopChecks = scheduleStatusChecks(
+    () => status.host === next.username,
+    async () => checkPositions(getClient(), {
+      requests: asker,
+      membership: { ...next, host: status.host },
+      participants,
+      // This device can't ask itself.
+      ownPosition: (await tabPlayer.getState())?.timestamp ?? null,
+    }, false),
+    (error) => console.warn('Couch: the status check failed', error),
+  );
+  return {
+    disconnect: async () => {
+      stopChecks();
+      await open.disconnect();
+    },
+  };
 }, fail);
 
 const sync = () => void readRoom().then((saved) => {
@@ -115,11 +156,13 @@ chrome.runtime.onConnect.addListener((incoming) => {
         return chosen;
       }
       const tab = await readTab();
-      const publish = message.type === 'ready' && !!tab?.publish && live.username === status.host;
+      const start = message.type === 'ready' && tab?.publish
+        ? (live.username === status.host ? 'publish' : 'join')
+        : undefined;
       if (message.type === 'ready' && tab?.publish) {
         await chrome.storage.session.set({ [TAB_KEY]: { ...tab, publish: false } });
       }
-      void tabSync.handle(message, publish);
+      void tabSync.handle(message, start);
       return chosen;
     });
   });

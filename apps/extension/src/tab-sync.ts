@@ -7,6 +7,8 @@ export const ANNOUNCE_DELAY_MS = 500;
 export interface TabSyncDeps {
   /** The room's position right now. */
   roomState(): Promise<VideoState>;
+  /** Where someone joining starts: the host's actual position. */
+  joinState(): Promise<VideoState>;
   setPlayback(timestamp: number, status?: PlaybackStatus): Promise<void>;
   logAction(action: PlaybackAction, timestamp: number): Promise<void>;
   logMedia(title: string): Promise<void>;
@@ -24,15 +26,18 @@ export function createTabSync(deps: TabSyncDeps) {
     return queue;
   };
 
-  const apply = () => run(async () => deps.send({ type: 'apply', state: await deps.roomState() }));
+  const move = (read: () => Promise<VideoState>) =>
+    run(async () => deps.send({ type: 'apply', state: await read() }));
+  const apply = () => move(deps.roomState);
 
   return {
     apply,
-    handle(message: Exclude<FromTab, { type: 'volume' | 'report' }>, publish = false): Promise<void> {
-      if (message.type === 'ready' && publish && message.state) {
+    handle(message: Exclude<FromTab, { type: 'volume' | 'report' }>, start?: 'publish' | 'join'): Promise<void> {
+      if (message.type === 'ready' && start === 'publish' && message.state) {
         const { timestamp, status } = message.state;
         return run(() => deps.setPlayback(timestamp, status));
       }
+      if (message.type === 'ready' && start === 'join') return move(deps.joinState);
       if (message.type === 'ready' || message.type === 'resume') return apply();
       if (message.type === 'media') return run(() => deps.logMedia(message.title));
 

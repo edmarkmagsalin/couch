@@ -5,6 +5,7 @@ function setup() {
   const deps = {
     roomState: vi.fn(async () => ({ status: 'paused' as const, timestamp: 90 })),
     setPlayback: vi.fn(async () => {}),
+    joinState: vi.fn(async () => ({ status: 'playing' as const, timestamp: 80 })),
     logAction: vi.fn(async () => {}),
     logMedia: vi.fn(async () => {}),
     send: vi.fn(),
@@ -21,9 +22,16 @@ describe('tab sync', () => {
     const { deps, sync } = setup();
     await sync.handle({ type: 'ready', state });
     expect(deps.send).toHaveBeenCalledWith({ type: 'apply', state: { status: 'paused', timestamp: 90 } });
-    await sync.handle({ type: 'ready', state }, true);
+    await sync.handle({ type: 'ready', state }, 'publish');
     expect(deps.setPlayback).toHaveBeenCalledWith(5, 'playing');
     expect(deps.send).toHaveBeenCalledOnce();
+  });
+
+  it("starts a new guest tab at the host's position", async () => {
+    const { deps, sync } = setup();
+    await sync.handle({ type: 'ready', state }, 'join');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'apply', state: { status: 'playing', timestamp: 80 } });
+    expect(deps.roomState).not.toHaveBeenCalled();
   });
 
   it('announces only the seek when a pause and seek come together', async () => {
