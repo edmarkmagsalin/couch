@@ -13,9 +13,10 @@ interface ChatProps {
   messages: ChatMessage[];
   typing: string[];
   setTyping: (isTyping: boolean) => void;
+  onSync: (username: string) => void;
 }
 
-export function Chat({ membership, messages, typing, setTyping }: ChatProps) {
+export function Chat({ membership, messages, typing, setTyping, onSync }: ChatProps) {
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [sending, setSending] = useState(false);
@@ -55,6 +56,7 @@ export function Chat({ membership, messages, typing, setTyping }: ChatProps) {
       <Messages
         messages={messages}
         username={membership.username}
+        onSync={onSync}
         onReply={(message) => {
           id.current = '';
           setReplyTo(message);

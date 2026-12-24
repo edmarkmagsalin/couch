@@ -1,6 +1,6 @@
 import { listUsernames, type Membership } from '@couch/core';
 import { Button, Card } from '@couch/ui';
-import { Link, LogOut } from 'lucide-react';
+import { Link, LogOut, Timer } from 'lucide-react';
 import { Chat } from './Chat';
 import { Controls } from './Controls';
 import { usePlayback } from './usePlayback';
@@ -9,7 +9,7 @@ import { useRoom } from './useRoom';
 export function Room({ membership, onLeave }: { membership: Membership; onLeave: () => void }) {
   const { channel, connects, room, messages, typing, note, setNote, setTyping } = useRoom(membership);
   const devices = room.participants.map(({ id }) => id).join();
-  const playback = usePlayback(membership, channel, `${connects}:${devices}`);
+  const playback = usePlayback(membership, channel, `${connects}:${devices}`, room);
 
   const names = listUsernames(room.participants, room.host)
     .map((name) => (name === room.host ? `${name} (host)` : name));
@@ -30,6 +30,12 @@ export function Room({ membership, onLeave }: { membership: Membership; onLeave:
           <h1 className="font-semibold">Room {membership.code}</h1>
           <p className="text-sm break-words text-muted-foreground">{names.join(', ')}</p>
         </div>
+        <Button
+          variant="glass" size="icon" aria-label="Check playback times" title="Check playback times"
+          disabled={!channel || playback.checking} onClick={() => void playback.checkTimes()}
+        >
+          <Timer aria-hidden="true" />
+        </Button>
         <Button variant="glass" size="icon" aria-label="Copy invite link" title="Copy invite link" onClick={copyLink}>
           <Link aria-hidden="true" />
         </Button>
@@ -38,7 +44,9 @@ export function Room({ membership, onLeave }: { membership: Membership; onLeave:
         </Button>
       </Card>
       <output className="text-sm text-muted-foreground">{note}</output>
-      <Chat membership={membership} messages={messages} typing={typing} setTyping={setTyping} />
+      <Chat membership={membership} messages={messages} typing={typing} setTyping={setTyping}
+        onSync={(username) => void playback.syncTo(username)}
+      />
       <Controls playback={playback} />
     </>
   );

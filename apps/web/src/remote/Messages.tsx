@@ -7,9 +7,10 @@ interface MessagesProps {
   messages: ChatMessage[];
   username: string;
   onReply: (message: ChatMessage) => void;
+  onSync: (username: string) => void;
 }
 
-export function Messages({ messages, username, onReply }: MessagesProps) {
+export function Messages({ messages, username, onReply, onSync }: MessagesProps) {
   const log = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id;
 
@@ -21,10 +22,12 @@ export function Messages({ messages, username, onReply }: MessagesProps) {
     <div ref={log} className="flex h-80 flex-col gap-2 overflow-y-auto">
       {messages.map((message) => {
         if (message.sender === 'System') {
+          const target = message.positionCheck?.syncTarget;
           return (
-            <p key={message.id} className="text-center text-sm whitespace-pre-line text-muted-foreground">
-              {message.text}
-            </p>
+            <div key={message.id} className="flex flex-col items-center gap-1 text-center">
+              <p className="text-sm whitespace-pre-line text-muted-foreground">{message.text}</p>
+              {target && <Button onClick={() => onSync(target)}>Sync everyone to {target}</Button>}
+            </div>
           );
         }
         const mine = message.sender === username;
