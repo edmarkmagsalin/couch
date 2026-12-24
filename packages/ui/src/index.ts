@@ -6,3 +6,5 @@ export * from './lobby';
 export * from './theme';
 export * from './theme-toggle';
 export * from './components/slider';
+export * from './messages';
+export * from './chat';

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Messages } from '../src/remote/Messages';
+import { Messages } from '@couch/ui';
 
 describe('messages', () => {
   it('offers a sync only when a position check has a target', () => {

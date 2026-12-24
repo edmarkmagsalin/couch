@@ -1,4 +1,5 @@
-import { createRoom, joinRoom, leaveRoom } from '@couch/core';
+import { createRoom, joinRoom, leaveRoom, sendMessage, type OutgoingMessage } from '@couch/core';
+import { CHAT_PORT, type ChatFeed } from './chat-feed';
 import { getClient } from './client';
 import { TAB_KEY } from './messages';
 import { panelKey, type PanelReply, type PanelRequest } from './panel-messages';
@@ -18,6 +19,12 @@ async function changeRoom(request: Extract<PanelRequest, { type: 'room' }>) {
     : joinRoom(getClient(), request.code, options)));
 }
 
+async function send(message: OutgoingMessage) {
+  const room = await readRoom();
+  if (!room) throw new Error('Not in a room');
+  await sendMessage(getClient(), room, message);
+}
+
 /** Puts the panel back after a new page, without closing one that is still there. */
 async function restore(tabId: number) {
   const key = panelKey(tabId);
@@ -28,7 +35,13 @@ async function restore(tabId: number) {
   if (!check?.result) await chrome.scripting.executeScript({ target: { tabId }, files: ['panel.js'] });
 }
 
-export function servePanel() {
+export function servePanel(chat: ChatFeed) {
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== CHAT_PORT || port.sender?.id !== chrome.runtime.id) return;
+    const stop = chat.listen((update) => port.postMessage(update));
+    port.onDisconnect.addListener(stop);
+  });
+
   // Lets the panel read the connection status.
   void chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
 
@@ -43,7 +56,7 @@ export function servePanel() {
       }
       return;
     }
-    changeRoom(request).then(
+    (request.type === 'send' ? send(request.message) : changeRoom(request)).then(
       () => reply({}),
       (error: { message?: string }) => reply({ error: error?.message || 'Something went wrong. Try again.' }),
     );

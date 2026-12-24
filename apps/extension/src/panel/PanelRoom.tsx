@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { readName, readRoom } from '../room-store';
 import { readStatus, STATUS_KEY, type Status } from '../status';
+import { PanelChat } from './PanelChat';
 
 /** The lobby, or the room this browser is in. Follows changes made in the popup too. */
 export function PanelRoom() {
@@ -101,7 +102,7 @@ export function PanelRoom() {
         </Button>
       </div>
       <output className="px-3 pt-2 text-sm text-muted-foreground">{error || note}</output>
-      <p className="p-3 text-muted-foreground">Chat is coming next.</p>
+      <PanelChat key={room.code} room={room} />
     </>
   );
 }

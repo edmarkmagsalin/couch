@@ -1,9 +1,10 @@
 import {
-  checkPositions, connectPresence, connectRequests, currentPosition, fetchJoinState, fetchPlayback,
-  followPlayback, listUsernames, logMediaChange, logPlaybackAction, measureClockOffset, publishVolume,
+  checkPositions, connectPresence, connectRequests, currentPosition, fetchHistory, fetchJoinState, fetchPlayback,
+  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, measureClockOffset, publishVolume,
   REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback,
   type Membership, type Participant, type PlaybackState, type Requests,
 } from '@couch/core';
+import { createChatFeed } from './chat-feed';
 import { getClient } from './client';
 import { createConnector } from './connector';
 import { PORT_NAME, TAB_KEY, type FromTab, type SyncedTab, type VideoState } from './messages';
@@ -65,12 +66,15 @@ const tabSync = createTabSync({
   onError: fail,
 });
 
+const chat = createChatFeed((code) => fetchHistory(getClient(), code), fail);
+
 const readTab = async () =>
   (await chrome.storage.session.get(TAB_KEY))[TAB_KEY] as SyncedTab | undefined;
 
 const connect = createConnector(async (next: Membership) => {
   live = null;
   channel = null;
+  chat.setRoom(next.code);
   update({ code: next.code, online: [], host: next.host, problem: '' });
   let participants: Participant[] = [];
   let ready = () => {};
@@ -86,6 +90,8 @@ const connect = createConnector(async (next: Membership) => {
     },
     onConnected: () => {
       ready();
+      // Catches up after a reconnect.
+      void chat.load();
       update({ problem: '' });
       // Catches up after a reconnect.
       if (live && port) void tabSync.apply();
@@ -96,6 +102,7 @@ const connect = createConnector(async (next: Membership) => {
   const asker = connectRequests(open.channel, next);
   requests = asker;
   servePlayer(asker, tabPlayer);
+  followMessages(getClient(), open.channel, next.code, (message) => chat.add(next.code, [message]), fail);
   offset = await measureClockOffset(getClient()).catch(() => 0);
   followPlayback(open.channel, next.userId, (state, own) => {
     if (!own) port?.postMessage({ type: 'apply', state: toVideo(state) });
@@ -126,6 +133,7 @@ const connect = createConnector(async (next: Membership) => {
 
 const sync = () => void readRoom().then((saved) => {
   if (!saved) {
+    chat.setRoom('');
     live = null;
     channel = null;
   }
@@ -198,7 +206,7 @@ chrome.storage.local.onChanged.addListener((changes) => {
 // Wakes the worker again if the browser stopped it, or after a failed attempt.
 chrome.alarms.onAlarm.addListener(sync);
 void chrome.alarms.create(ALARM, { periodInMinutes: 1 });
-servePanel();
+servePanel(chat);
 chrome.runtime.onStartup.addListener(sync);
 chrome.runtime.onInstalled.addListener(sync);
 sync();

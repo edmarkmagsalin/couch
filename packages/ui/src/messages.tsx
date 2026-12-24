@@ -1,16 +1,18 @@
 import type { ChatMessage } from '@couch/core';
-import { Button, cn } from '@couch/ui';
 import { Reply } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { Button } from './components/button';
+import { cn } from './lib/cn';
 
 interface MessagesProps {
   messages: ChatMessage[];
   username: string;
   onReply: (message: ChatMessage) => void;
-  onSync: (username: string) => void;
+  onSync?: (username: string) => void;
+  className?: string;
 }
 
-export function Messages({ messages, username, onReply, onSync }: MessagesProps) {
+export function Messages({ messages, username, onReply, onSync, className }: MessagesProps) {
   const log = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id;
 
@@ -19,14 +21,14 @@ export function Messages({ messages, username, onReply, onSync }: MessagesProps)
   }, [lastId]);
 
   return (
-    <div ref={log} className="flex h-80 flex-col gap-2 overflow-y-auto">
+    <div ref={log} className={cn('flex h-80 flex-col gap-2 overflow-y-auto', className)}>
       {messages.map((message) => {
         if (message.sender === 'System') {
           const target = message.positionCheck?.syncTarget;
           return (
             <div key={message.id} className="flex flex-col items-center gap-1 text-center">
               <p className="text-sm whitespace-pre-line text-muted-foreground">{message.text}</p>
-              {target && <Button onClick={() => onSync(target)}>Sync everyone to {target}</Button>}
+              {target && onSync && <Button onClick={() => onSync(target)}>Sync everyone to {target}</Button>}
             </div>
           );
         }
