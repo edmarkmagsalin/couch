@@ -302,9 +302,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@couch/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@couch/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@supabase/supabase-js':
+        specifier: ^2.121.0
+        version: 2.121.0
       lucide-react:
         specifier: ^1.47.0
         version: 1.47.0(react@19.3.1)

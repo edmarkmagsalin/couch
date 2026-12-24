@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { REPO_URL } from './links';
 import { Home } from './pages/Home';
 import { Privacy } from './pages/Privacy';
+import { Remote } from './pages/Remote';
 import { Terms } from './pages/Terms';
 
 const linkClass = 'inline-flex min-h-10 items-center text-sm text-muted-foreground underline';
@@ -14,6 +15,7 @@ function NotReady() {
 const pages = {
   '/': { title: 'Watch together', Page: Home },
   '/privacy': { title: 'Privacy policy', Page: Privacy },
+  '/remote': { title: 'Remote', Page: Remote },
   '/terms': { title: 'Terms of use', Page: Terms },
 };
 

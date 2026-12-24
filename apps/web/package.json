@@ -11,7 +11,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@couch/core": "workspace:*",
     "@couch/ui": "workspace:*",
+    "@supabase/supabase-js": "^2.121.0",
     "lucide-react": "^1.47.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
