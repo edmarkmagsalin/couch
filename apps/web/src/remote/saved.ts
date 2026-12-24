@@ -1,3 +1,5 @@
+import { isRoomCode } from '@couch/core';
+
 const KEY = 'couch-remote';
 
 export interface Saved {
@@ -5,8 +7,6 @@ export interface Saved {
   /** Empty when not in a room. */
   code: string;
 }
-
-export const isRoomCode = (code: string) => /^[a-z0-9]{6}$/.test(code);
 
 export function readSaved(): Saved {
   try {

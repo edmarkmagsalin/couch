@@ -1,7 +1,9 @@
-import { Button, Card, Input } from '@couch/ui';
+import { isRoomCode } from '@couch/core';
 import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { isRoomCode } from './saved';
+import { Button } from './components/button';
+import { Card } from './components/card';
+import { Input } from './components/input';
 
 interface LobbyProps {
   initialName: string;

@@ -7,6 +7,7 @@ export const REPLY_TIMEOUT_MS = 5_000;
 const randomCode = (length: number) =>
   Array.from({ length }, () => Math.floor(Math.random() * 36).toString(36)).join('');
 
+export const isRoomCode = (code: string) => /^[a-z0-9]{6}$/.test(code);
 export const createRoomCode = () => randomCode(6);
 export const createGuestName = () => `Guest-${randomCode(5)}`;
 export const normalizeRoomCode = (code: string) => code.trim().toLowerCase();

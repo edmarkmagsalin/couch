@@ -1,9 +1,9 @@
-import { createRoom, joinRoom, leaveRoom, type Membership } from '@couch/core';
+import { createRoom, isRoomCode, joinRoom, leaveRoom, type Membership } from '@couch/core';
+import { Lobby } from '@couch/ui';
 import { useEffect, useRef, useState } from 'react';
 import { getClient } from '../remote/client';
-import { Lobby } from '../remote/Lobby';
 import { Room } from '../remote/Room';
-import { isRoomCode, readSaved, save } from '../remote/saved';
+import { readSaved, save } from '../remote/saved';
 
 const messageOf = (error: unknown) =>
   (error as { message?: string } | null)?.message || 'Something went wrong. Try again.';

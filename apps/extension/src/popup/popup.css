@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+@import '@couch/ui/theme.css';
+
+body {
+  width: 360px;
+  font: 15px/1.45 system-ui, sans-serif;
+}
