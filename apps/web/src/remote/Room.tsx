@@ -1,43 +1,11 @@
-import { connectPresence, listUsernames, type Membership, type RoomState } from '@couch/core';
+import { listUsernames, type Membership } from '@couch/core';
 import { Button, Card } from '@couch/ui';
 import { Link, LogOut } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { getClient } from './client';
-
-// Connects and disconnects run in turn, so a channel is never reused while closing.
-let queue: Promise<unknown> = Promise.resolve();
+import { Chat } from './Chat';
+import { useRoom } from './useRoom';
 
 export function Room({ membership, onLeave }: { membership: Membership; onLeave: () => void }) {
-  const [room, setRoom] = useState<RoomState>({ participants: [], host: membership.host });
-  const [note, setNote] = useState('Connecting...');
-
-  useEffect(() => {
-    let active = true;
-    const connection = queue.then(async () => {
-      if (!active) return null;
-      return connectPresence(getClient(), membership, {
-        clientType: 'remote',
-        onChange: (state) => {
-          if (active) setRoom(state);
-        },
-        onConnected: () => {
-          if (active) setNote('');
-        },
-        onError: () => {
-          if (active) setNote('Connection problem. Reload if it doesn’t recover.');
-        },
-      });
-    }).catch(() => {
-      if (active) setNote('Couldn’t connect. Reload to try again.');
-      return null;
-    });
-    queue = connection;
-
-    return () => {
-      active = false;
-      queue = connection.then((open) => open?.disconnect()).catch(() => {});
-    };
-  }, [membership]);
+  const { room, messages, typing, note, setNote, setTyping } = useRoom(membership);
 
   const names = listUsernames(room.participants, room.host)
     .map((name) => (name === room.host ? `${name} (host)` : name));
@@ -66,6 +34,7 @@ export function Room({ membership, onLeave }: { membership: Membership; onLeave:
         </Button>
       </Card>
       <output className="text-sm text-muted-foreground">{note}</output>
+      <Chat membership={membership} messages={messages} typing={typing} setTyping={setTyping} />
     </>
   );
 }
