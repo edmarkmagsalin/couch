@@ -35,7 +35,13 @@ async function restore(tabId: number) {
   if (!check?.result) await chrome.scripting.executeScript({ target: { tabId }, files: ['panel.js'] });
 }
 
-export function servePanel(chat: ChatFeed) {
+/** Needs the room connection, so the service worker provides it. */
+export interface PositionActions {
+  check(): Promise<void>;
+  sync(username: string): Promise<void>;
+}
+
+export function servePanel(chat: ChatFeed, positions: PositionActions) {
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== CHAT_PORT || port.sender?.id !== chrome.runtime.id) return;
     const panel = chat.listen((update) => port.postMessage(update));
@@ -65,11 +71,16 @@ export function servePanel(chat: ChatFeed) {
       });
       return true;
     }
-    (request.type === 'send' ? send(request.message) : changeRoom(request)).then(
+    const work = () => {
+      if (request.type === 'send') return send(request.message);
+      if (request.type === 'room') return changeRoom(request);
+      return request.action === 'check' ? positions.check() : positions.sync(request.username);
+    };
+    work().then(
       () => reply({}),
       (error: { message?: string }) => reply({ error: error?.message || 'Something went wrong. Try again.' }),
     );
-    // Keeps the reply open while the room changes.
+    // Keeps the reply open while the work is done.
     return true;
   });
 

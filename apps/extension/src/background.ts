@@ -1,8 +1,8 @@
 import {
   checkPositions, connectPresence, connectRequests, connectTyping, currentPosition, fetchHistory, fetchJoinState, fetchPlayback,
   followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
-  REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback,
-  type Membership, type Participant, type PlaybackState, type Requests,
+  REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback, syncToFurthestBehind,
+  type Membership, type Participant, type PlaybackState, type PositionSource, type Requests,
 } from '@couch/core';
 import { createChatFeed } from './chat-feed';
 import { getClient } from './client';
@@ -35,6 +35,8 @@ const tabPlayer = createTabPlayer((message) => {
 });
 
 let requests: Requests | null = null;
+/** What a position check needs. `null` until the room is connected. */
+let positionSource: (() => Promise<PositionSource>) | null = null;
 /** Settles when the channel can hear replies, or after giving up on it. */
 let subscribed = Promise.resolve();
 
@@ -81,6 +83,7 @@ const readTab = async () =>
 const connect = createConnector(async (next: Membership) => {
   live = null;
   channel = null;
+  positionSource = null;
   chat.setRoom(next.code);
   update({ code: next.code, online: [], host: next.host, problem: '' });
   let participants: Participant[] = [];
@@ -121,16 +124,19 @@ const connect = createConnector(async (next: Membership) => {
   const typist = connectTyping(open.channel, next, (names) => chat.setTyping(next.code, names), fail);
   chat.connectTyper(typist.setTyping);
 
+  const source = async (): Promise<PositionSource> => ({
+    requests: asker,
+    membership: { ...next, host: status.host },
+    participants,
+    // This device can't ask itself.
+    ownPosition: (await tabPlayer.getState())?.timestamp ?? null,
+  });
+  positionSource = source;
+
   // The database drops a second report, if the host's remote is also open.
   const stopChecks = scheduleStatusChecks(
     () => status.host === next.username,
-    async () => checkPositions(getClient(), {
-      requests: asker,
-      membership: { ...next, host: status.host },
-      participants,
-      // This device can't ask itself.
-      ownPosition: (await tabPlayer.getState())?.timestamp ?? null,
-    }, false),
+    async () => checkPositions(getClient(), await source(), false),
     (error) => console.warn('Couch: the status check failed', error),
   );
   return {
@@ -148,6 +154,7 @@ const sync = () => void readRoom().then((saved) => {
     chat.setRoom('');
     live = null;
     channel = null;
+    positionSource = null;
   }
   return connect(saved);
 });
@@ -218,7 +225,15 @@ chrome.storage.local.onChanged.addListener((changes) => {
 // Wakes the worker again if the browser stopped it, or after a failed attempt.
 chrome.alarms.onAlarm.addListener(sync);
 void chrome.alarms.create(ALARM, { periodInMinutes: 1 });
-servePanel(chat);
+const readSource = () => {
+  if (!positionSource) throw new Error('Still connecting. Try again.');
+  return positionSource();
+};
+servePanel(chat, {
+  check: async () => checkPositions(getClient(), await readSource(), true),
+  // The synced tab follows from the room's playback event, like everyone else.
+  sync: async (username) => syncToFurthestBehind(getClient(), await readSource(), username),
+});
 chrome.runtime.onStartup.addListener(sync);
 chrome.runtime.onInstalled.addListener(sync);
 sync();

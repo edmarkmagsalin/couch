@@ -3,13 +3,15 @@ import { ChatView } from '@couch/ui';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
+import { SyncBar } from './SyncBar';
 import { NONE_UNREAD, summarize, unreadMessages, type Unread } from './unread';
 
-async function send(message: OutgoingMessage) {
-  const request: PanelRequest = { type: 'send', message };
+async function ask(request: PanelRequest) {
   const reply: PanelReply = await chrome.runtime.sendMessage(request);
   if (reply.error) throw new Error(reply.error);
 }
+
+const send = (message: OutgoingMessage) => ask({ type: 'send', message });
 
 /** The service worker holds the connection; this only shows what it sends. */
 export function PanelChat({ room, hidden, onUnread, onRemote }: {
@@ -23,6 +25,21 @@ export function PanelChat({ room, hidden, onUnread, onRemote }: {
   const [typing, setTyping] = useState<string[]>([]);
   const link = useRef<chrome.runtime.Port | null>(null);
   const read = useRef(new Set<string>());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+
+  async function positions(request: Extract<PanelRequest, { type: 'positions' }>) {
+    setBusy(true);
+    setProblem('');
+    try {
+      await ask(request);
+    } catch (error) {
+      setProblem((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const sync = (username: string) => void positions({ type: 'positions', action: 'sync', username });
 
   const signal = (message: ChatSignal) => {
     try {
@@ -79,12 +96,18 @@ export function PanelChat({ room, hidden, onUnread, onRemote }: {
   useEffect(() => () => onUnread(NONE_UNREAD), []);
 
   return (
-    <ChatView
-      className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
-      username={room.username} messages={messages}
-      // Hidden command from v1.18: it shows the QR code and is never sent.
-      onSend={async (message) => (message.text.trim() === '/remote' ? onRemote() : send(message))}
-      typing={typing} setTyping={(isTyping) => signal({ type: 'typing', isTyping })}
-    />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <SyncBar
+        messages={messages} username={room.username} busy={busy} problem={problem}
+        onCheck={() => void positions({ type: 'positions', action: 'check' })} onSync={sync}
+      />
+      <ChatView
+        className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
+        username={room.username} messages={messages} onSync={sync}
+        // Hidden command from v1.18: it shows the QR code and is never sent.
+        onSend={async (message) => (message.text.trim() === '/remote' ? onRemote() : send(message))}
+        typing={typing} setTyping={(isTyping) => signal({ type: 'typing', isTyping })}
+      />
+    </div>
   );
 }
