@@ -7,7 +7,7 @@ const GRIPS: Record<Dock, string> = {
   left: 'inset-y-0 right-0 w-2 cursor-ew-resize',
   right: 'inset-y-0 left-0 w-2 cursor-ew-resize',
   bottom: 'inset-x-0 top-0 h-2 cursor-ns-resize',
-  float: 'top-0 left-0 size-4 cursor-nwse-resize bg-[linear-gradient(135deg,var(--muted-foreground)_50%,transparent_50%)]',
+  float: 'right-0 bottom-0 size-6 cursor-nwse-resize bg-[linear-gradient(135deg,transparent_55%,var(--muted-foreground)_55%)]',
 };
 
 const ARROWS: Record<string, [number, number]> = {

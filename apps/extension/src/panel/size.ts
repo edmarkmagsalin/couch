@@ -6,19 +6,30 @@ export interface PanelSize {
   height: number;
   floatWidth: number;
   floatHeight: number;
+  /** Top left of the floating panel. `null` until it is first moved or resized. */
+  position: Point | null;
 }
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export type Snap = 'left' | 'right' | 'bottom';
 
 export interface Screen {
   width: number;
   height: number;
 }
 
-export const DEFAULT_SIZE: PanelSize = { width: 340, height: 320, floatWidth: 340, floatHeight: 560 };
+export const DEFAULT_SIZE: PanelSize = { width: 340, height: 320, floatWidth: 340, floatHeight: 560, position: null };
 
 const MIN = 280;
 const FLOAT_MIN_HEIGHT = 320;
 /** The space around the floating panel, on both sides together. */
 const FLOAT_GAP = 24;
+/** How close to an edge the pointer has to be to dock. */
+const SNAP = 24;
 
 // A screen smaller than the minimum wins over the minimum.
 const clamp = (value: number, min: number, max: number) =>
@@ -26,13 +37,15 @@ const clamp = (value: number, min: number, max: number) =>
 
 export function parseSize(value: unknown): PanelSize {
   const saved = (value ?? {}) as Partial<Record<keyof PanelSize, unknown>>;
-  const read = (key: keyof PanelSize) => {
+  const point = saved.position as Partial<Point> | null | undefined;
+  const read = (key: Exclude<keyof PanelSize, 'position'>) => {
     const number = saved[key];
     return typeof number === 'number' && Number.isFinite(number) ? number : DEFAULT_SIZE[key];
   };
   return {
     width: read('width'), height: read('height'),
     floatWidth: read('floatWidth'), floatHeight: read('floatHeight'),
+    position: Number.isFinite(point?.x) && Number.isFinite(point?.y) ? { x: point!.x!, y: point!.y! } : null,
   };
 }
 
@@ -48,12 +61,27 @@ export function fit(size: PanelSize, dock: Dock, screen: Screen): Screen {
   return { width: clamp(size.width, MIN, screen.width * 0.8), height: screen.height };
 }
 
+/** Where the floating panel goes: bottom right until moved, and always on screen. */
+export function place({ position }: PanelSize, shown: Screen, screen: Screen): Point {
+  const { x, y } = position ?? {
+    x: screen.width - shown.width - FLOAT_GAP / 2,
+    y: screen.height - shown.height - FLOAT_GAP / 2,
+  };
+  return { x: clamp(x, 0, screen.width - shown.width), y: clamp(y, 0, screen.height - shown.height) };
+}
+
+export function snapAt({ x, y }: Point, screen: Screen): Snap | null {
+  if (x < SNAP) return 'left';
+  if (screen.width - x < SNAP) return 'right';
+  return screen.height - y < SNAP ? 'bottom' : null;
+}
+
 /** The size after the grip moved by `dx` and `dy` pixels. */
 export function resize(size: PanelSize, dock: Dock, screen: Screen, dx: number, dy: number): PanelSize {
   const shown = fit(size, dock, screen);
-  // The floating panel sits bottom right, so it grows up and to the left.
   const next = dock === 'float'
-    ? { ...size, floatWidth: shown.width - dx, floatHeight: shown.height - dy }
+    // The top left corner stays put while the bottom right one moves.
+    ? { ...size, floatWidth: shown.width + dx, floatHeight: shown.height + dy, position: place(size, shown, screen) }
     : dock === 'bottom'
       ? { ...size, height: shown.height - dy }
       : { ...size, width: dock === 'left' ? shown.width + dx : shown.width - dx };
