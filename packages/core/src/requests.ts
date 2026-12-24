@@ -2,7 +2,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { Membership } from './membership';
 import { REPLY_TIMEOUT_MS } from './room';
 
-/** Return `undefined` to stay silent, so another device can answer. */
+/** Return `undefined` to stay silent, so another device can answer. May be async. */
 type Handler = (data: unknown) => unknown;
 
 /** Asks the devices of one user something over the room channel. */
@@ -11,10 +11,11 @@ export function connectRequests(channel: RealtimeChannel, { userId, username }: 
   const pending = new Map<string, (data: unknown) => void>();
 
   channel
-    .on('broadcast', { event: 'request' }, ({ payload }) => {
+    .on('broadcast', { event: 'request' }, async ({ payload }) => {
       const { id, kind, from, to, data } = payload ?? {};
       if (to !== username) return;
-      const reply = handlers.get(kind)?.(data);
+      // A failed handler stays silent too.
+      const reply = await Promise.resolve(handlers.get(kind)?.(data)).catch(() => undefined);
       if (reply === undefined) return;
       void channel.send({ type: 'broadcast', event: 'reply', payload: { id, to: from, data: reply } });
     })

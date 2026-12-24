@@ -5,11 +5,13 @@ import type { Requests } from './requests';
 import { isPlaybackState } from './sync';
 import type { PlaybackState } from './types';
 
+type Awaitable<T> = T | Promise<T>;
+
 /** What a device with a video, such as the extension, lets others do. */
 export interface Player {
   /** `null` when there is no video. */
-  getState(): Pick<PlaybackState, 'status' | 'timestamp'> | null;
-  getVolume(): number | null;
+  getState(): Awaitable<Pick<PlaybackState, 'status' | 'timestamp'> | null>;
+  getVolume(): Awaitable<number | null>;
   setVolume(volume: number): void;
 }
 
@@ -17,10 +19,10 @@ const isVolume = (value: unknown): value is number =>
   typeof value === 'number' && value >= 0 && value <= 1;
 
 export function servePlayer(requests: Requests, player: Player): void {
-  requests.answer('playback', () => player.getState() ?? undefined);
-  requests.answer('volume', () => player.getVolume() ?? undefined);
-  requests.answer('set-volume', (volume) => {
-    if (!isVolume(volume) || player.getVolume() === null) return undefined;
+  requests.answer('playback', async () => (await player.getState()) ?? undefined);
+  requests.answer('volume', async () => (await player.getVolume()) ?? undefined);
+  requests.answer('set-volume', async (volume) => {
+    if (!isVolume(volume) || (await player.getVolume()) === null) return undefined;
     player.setVolume(volume);
     return true;
   });

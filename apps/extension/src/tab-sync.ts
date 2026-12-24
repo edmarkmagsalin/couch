@@ -28,7 +28,7 @@ export function createTabSync(deps: TabSyncDeps) {
 
   return {
     apply,
-    handle(message: FromTab, publish = false): Promise<void> {
+    handle(message: Exclude<FromTab, { type: 'volume' | 'report' }>, publish = false): Promise<void> {
       if (message.type === 'ready' && publish && message.state) {
         const { timestamp, status } = message.state;
         return run(() => deps.setPlayback(timestamp, status));

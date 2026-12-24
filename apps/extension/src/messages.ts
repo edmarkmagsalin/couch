@@ -19,6 +19,12 @@ export type FromTab =
   | { type: 'ready'; state: VideoState | null }
   | { type: 'resume' }
   | { type: 'action'; action: 'play' | 'pause' | 'seek'; timestamp: number }
-  | { type: 'media'; title: string };
+  | { type: 'media'; title: string }
+  | { type: 'volume'; volume: number | null }
+  | { type: 'report'; id: number; state: VideoState | null; volume: number | null };
 
-export type ToTab = { type: 'apply'; state: VideoState } | { type: 'stop' };
+export type ToTab =
+  | { type: 'apply'; state: VideoState }
+  | { type: 'ask'; id: number }
+  | { type: 'set-volume'; volume: number }
+  | { type: 'stop' };

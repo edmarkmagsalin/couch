@@ -17,6 +17,7 @@ function start() {
 
   const video = watchVideo({
     onAction: (action, timestamp) => post({ type: 'action', action, timestamp }),
+    onVolume: (volume) => post({ type: 'volume', volume }),
     onMedia: (next) => {
       title = next;
       sendTitle();
@@ -41,7 +42,9 @@ function start() {
     port = chrome.runtime.connect({ name: PORT_NAME });
     port.onMessage.addListener((message: ToTab) => {
       if (message.type === 'stop') stop();
-      else video.apply(message.state);
+      else if (message.type === 'apply') video.apply(message.state);
+      else if (message.type === 'set-volume') video.setVolume(message.volume);
+      else post({ type: 'report', id: message.id, state: video.getState(), volume: video.getVolume() });
     });
     // The service worker restarted: connect again.
     port.onDisconnect.addListener(() => {
@@ -49,6 +52,7 @@ function start() {
       if (!stopped) setTimeout(connect, 1_000);
     });
     post({ type: 'ready', state: video.getState() });
+    post({ type: 'volume', volume: video.getVolume() });
     sendTitle();
   }
 

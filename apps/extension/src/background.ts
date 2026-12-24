@@ -1,12 +1,14 @@
 import {
-  connectPresence, currentPosition, fetchPlayback, followPlayback, listUsernames, logMediaChange,
-  logPlaybackAction, measureClockOffset, setPlayback, type Membership, type PlaybackState,
+  connectPresence, connectRequests, currentPosition, fetchPlayback, followPlayback, listUsernames,
+  logMediaChange, logPlaybackAction, measureClockOffset, publishVolume, servePlayer, setPlayback,
+  type Membership, type PlaybackState,
 } from '@couch/core';
 import { getClient } from './client';
 import { createConnector } from './connector';
 import { PORT_NAME, TAB_KEY, type FromTab, type SyncedTab, type VideoState } from './messages';
 import { readRoom } from './room-store';
 import { writeStatus, type Status } from './status';
+import { createTabPlayer } from './tab-player';
 import { createTabSync } from './tab-sync';
 
 const ALARM = 'couch-reconnect';
@@ -22,6 +24,17 @@ const fail = () => update({ problem: 'Connection problem. Retrying.' });
 let live: Membership | null = null;
 let offset = 0;
 let port: chrome.runtime.Port | null = null;
+let channel: Awaited<ReturnType<typeof connectPresence>>['channel'] | null = null;
+
+const tabPlayer = createTabPlayer((message) => {
+  port?.postMessage(message);
+  return port !== null;
+});
+
+/** Keeps the remote's slider in step. `null` means there is no video. */
+const shareVolume = (volume: number | null) => {
+  if (channel && live) void publishVolume(channel, live, volume).catch(fail);
+};
 
 const toVideo = (state: PlaybackState): VideoState =>
   ({ status: state.status, timestamp: currentPosition(state, Date.now() + offset) });
@@ -45,6 +58,7 @@ const readTab = async () =>
 
 const connect = createConnector(async (next: Membership) => {
   live = null;
+  channel = null;
   update({ code: next.code, online: [], host: next.host, problem: '' });
   const open = await connectPresence(getClient(), next, {
     clientType: 'extension',
@@ -56,17 +70,23 @@ const connect = createConnector(async (next: Membership) => {
     },
     onError: fail,
   });
+  // Before any waiting, so early requests aren't missed.
+  servePlayer(connectRequests(open.channel, next), tabPlayer);
   offset = await measureClockOffset(getClient()).catch(() => 0);
   followPlayback(open.channel, next.userId, (state, own) => {
     if (!own) port?.postMessage({ type: 'apply', state: toVideo(state) });
   });
   live = next;
+  channel = open.channel;
   if (port) void tabSync.apply();
   return open;
 }, fail);
 
 const sync = () => void readRoom().then((saved) => {
-  if (!saved) live = null;
+  if (!saved) {
+    live = null;
+    channel = null;
+  }
   return connect(saved);
 });
 
@@ -83,8 +103,17 @@ chrome.runtime.onConnect.addListener((incoming) => {
     return true;
   });
   incoming.onMessage.addListener((message: FromTab) => {
+    // Answers don't wait in line: someone is waiting for them.
+    if (message.type === 'report') {
+      if (port === incoming) tabPlayer.receive(message);
+      return;
+    }
     ready = ready.then(async (chosen) => {
       if (!chosen || !live) return chosen;
+      if (message.type === 'volume') {
+        shareVolume(message.volume);
+        return chosen;
+      }
       const tab = await readTab();
       const publish = message.type === 'ready' && !!tab?.publish && live.username === status.host;
       if (message.type === 'ready' && tab?.publish) {
@@ -95,7 +124,9 @@ chrome.runtime.onConnect.addListener((incoming) => {
     });
   });
   incoming.onDisconnect.addListener(() => {
-    if (port === incoming) port = null;
+    if (port !== incoming) return;
+    port = null;
+    shareVolume(null);
   });
 });
 
@@ -104,6 +135,7 @@ chrome.storage.session.onChanged.addListener((changes) => {
   if (change && (change.newValue as SyncedTab | undefined)?.id !== port?.sender?.tab?.id) {
     port?.postMessage({ type: 'stop' });
     port = null;
+    shareVolume(null);
   }
 });
 

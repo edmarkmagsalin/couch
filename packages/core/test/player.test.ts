@@ -52,6 +52,14 @@ describe('player requests', () => {
     expect(empty.setVolume).not.toHaveBeenCalled();
   });
 
+  it('waits for a device that answers later', async () => {
+    const join = room();
+    const remote = join('Ana', 'u1');
+    servePlayer(join('Ana', 'u2'), { ...player(1), getVolume: async () => 0.7 });
+
+    expect(await askVolume(remote, 'Ana')).toBe(0.7);
+  });
+
   it('gives up when nobody answers', async () => {
     vi.useFakeTimers();
     const reply = askVolume(room()('Ana', 'u1'), 'Ana');
