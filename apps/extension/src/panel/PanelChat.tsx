@@ -1,5 +1,6 @@
-import type { ChatMessage, Membership, OutgoingMessage } from '@couch/core';
-import { ChatView } from '@couch/ui';
+import { parseSeekCommand, type ChatMessage, type Membership, type OutgoingMessage } from '@couch/core';
+import { Button, ChatView } from '@couch/ui';
+import { Clock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
@@ -33,7 +34,7 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
-  async function positions(request: Extract<PanelRequest, { type: 'positions' }>) {
+  async function act(request: Extract<PanelRequest, { type: 'positions' | 'seek' | 'share-time' }>) {
     setBusy(true);
     setProblem('');
     try {
@@ -44,7 +45,8 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
       setBusy(false);
     }
   }
-  const sync = (username: string) => void positions({ type: 'positions', action: 'sync', username });
+  const sync = (username: string) => void act({ type: 'positions', action: 'sync', username });
+  const seek = (seconds: number) => void act({ type: 'seek', seconds });
 
   const signal = (message: ChatSignal) => {
     try {
@@ -108,13 +110,25 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
     <div className="flex min-h-0 flex-1 flex-col">
       <SyncBar
         messages={messages} username={room.username} busy={busy} problem={problem}
-        onCheck={() => void positions({ type: 'positions', action: 'check' })} onSync={sync}
+        onCheck={() => void act({ type: 'positions', action: 'check' })} onSync={sync}
       />
       <ChatView
         className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
-        username={room.username} messages={shown} onSync={sync}
-        // Hidden command from v1.18: it shows the QR code and is never sent.
-        onSend={async (message) => (message.text.trim() === '/remote' ? onRemote() : send(message))}
+        username={room.username} messages={shown} onSync={sync} onSeek={seek}
+        actions={(
+          <Button
+            variant="glass" size="icon" disabled={busy} aria-label="Share video time" title="Share video time"
+            onClick={() => void act({ type: 'share-time' })}
+          >
+            <Clock aria-hidden="true" />
+          </Button>
+        )}
+        // Commands from v1.18, never sent: `/remote` shows the QR code, `/seek+m:ss` moves the room.
+        onSend={async (message) => {
+          if (message.text.trim() === '/remote') return onRemote();
+          const seconds = parseSeekCommand(message.text);
+          return seconds === null ? send(message) : seek(seconds);
+        }}
         typing={typing} setTyping={(isTyping) => signal({ type: 'typing', isTyping })}
       />
     </div>

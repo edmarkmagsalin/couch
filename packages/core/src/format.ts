@@ -25,3 +25,25 @@ export function parseSeekCommand(text: string): number | null {
   const match = /^\/seek\+(\d+:\d{2}(?::\d{2})?)$/.exec(text.trim());
   return match?.[1] ? parseTimestamp(match[1]) : null;
 }
+
+export interface TextPart {
+  text: string;
+  /** Set when this part is a video time. */
+  seconds?: number;
+}
+
+/** Cuts text around `M:SS` and `H:MM:SS`, so they can be clicked. */
+export function splitTimestamps(text: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let end = 0;
+  // Not inside a word, address or longer number.
+  for (const match of text.matchAll(/(?<![\w:./])\d{1,3}:\d{2}(?::\d{2})?(?![\w:])/g)) {
+    const seconds = parseTimestamp(match[0]);
+    if (seconds === null) continue;
+    if (match.index > end) parts.push({ text: text.slice(end, match.index) });
+    parts.push({ text: match[0], seconds });
+    end = match.index + match[0].length;
+  }
+  if (end < text.length) parts.push({ text: text.slice(end) });
+  return parts;
+}

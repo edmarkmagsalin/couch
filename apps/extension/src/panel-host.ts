@@ -36,12 +36,15 @@ async function restore(tabId: number) {
 }
 
 /** Needs the room connection, so the service worker provides it. */
-export interface PositionActions {
+export interface VideoActions {
   check(): Promise<void>;
   sync(username: string): Promise<void>;
+  seek(seconds: number): Promise<void>;
+  /** The message to post. */
+  timeMessage(): Promise<string>;
 }
 
-export function servePanel(chat: ChatFeed, positions: PositionActions) {
+export function servePanel(chat: ChatFeed, video: VideoActions) {
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== CHAT_PORT || port.sender?.id !== chrome.runtime.id) return;
     const panel = chat.listen((update) => port.postMessage(update));
@@ -71,10 +74,14 @@ export function servePanel(chat: ChatFeed, positions: PositionActions) {
       });
       return true;
     }
-    const work = () => {
+    const work = async () => {
       if (request.type === 'send') return send(request.message);
       if (request.type === 'room') return changeRoom(request);
-      return request.action === 'check' ? positions.check() : positions.sync(request.username);
+      if (request.type === 'seek') return video.seek(request.seconds);
+      if (request.type === 'share-time') {
+        return send({ id: crypto.randomUUID(), text: await video.timeMessage(), replyTo: null });
+      }
+      return request.action === 'check' ? video.check() : video.sync(request.username);
     };
     work().then(
       () => reply({}),

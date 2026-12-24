@@ -1,6 +1,6 @@
 import { MESSAGE_MAX_LENGTH, type ChatMessage, type OutgoingMessage } from '@couch/core';
 import { Send, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button } from './components/button';
 import { Input } from './components/input';
 import { cn } from './lib/cn';
@@ -18,13 +18,17 @@ export interface ChatViewProps {
   onSend: (message: OutgoingMessage) => Promise<void>;
   /** Leave out to hide the sync button on position checks. */
   onSync?: (username: string) => void;
+  /** Leave out to show video times as plain text. */
+  onSeek?: (seconds: number) => void;
+  /** Extra buttons above the composer. */
+  actions?: ReactNode;
   className?: string;
   logClassName?: string;
 }
 
 /** The message list and composer. */
 export function ChatView({
-  username, messages, typing = [], setTyping, onSend, onSync, className, logClassName,
+  username, messages, typing = [], setTyping, onSend, onSync, onSeek, actions, className, logClassName,
 }: ChatViewProps) {
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -67,6 +71,7 @@ export function ChatView({
         messages={messages}
         username={username}
         onSync={onSync}
+        onSeek={onSeek}
         onReply={(message) => {
           id.current = '';
           setReplyTo(message);
@@ -84,6 +89,7 @@ export function ChatView({
           </Button>
         </div>
       )}
+      {actions && <div className="flex justify-end gap-2">{actions}</div>}
       <form
         className="flex gap-2"
         onSubmit={(event) => {

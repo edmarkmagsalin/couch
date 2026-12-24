@@ -1,6 +1,6 @@
 import {
   checkPositions, connectPresence, connectRequests, connectTyping, currentPosition, fetchHistory, fetchJoinState, fetchPlayback,
-  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
+  formatTimestamp,  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
   REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback, syncToFurthestBehind,
   type Membership, type Participant, type PlaybackState, type PositionSource, type Requests,
 } from '@couch/core';
@@ -233,6 +233,18 @@ servePanel(chat, {
   check: async () => checkPositions(getClient(), await readSource(), true),
   // The synced tab follows from the room's playback event, like everyone else.
   sync: async (username) => syncToFurthestBehind(getClient(), await readSource(), username),
+  seek: async (seconds) => {
+    const code = room();
+    await setPlayback(getClient(), code, seconds);
+    // This browser ignores its own playback events, so move the synced tab here.
+    await tabSync.apply();
+    await logPlaybackAction(getClient(), code, 'seek', seconds);
+  },
+  timeMessage: async () => {
+    const state = await tabPlayer.getState();
+    if (!state) throw new Error('Sync a tab with a video first.');
+    return `I’m at ${formatTimestamp(state.timestamp)}`;
+  },
 });
 chrome.runtime.onStartup.addListener(sync);
 chrome.runtime.onInstalled.addListener(sync);

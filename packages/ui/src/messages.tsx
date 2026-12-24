@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@couch/core';
+import { splitTimestamps, type ChatMessage } from '@couch/core';
 import { Reply } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Button } from './components/button';
@@ -9,10 +9,24 @@ interface MessagesProps {
   username: string;
   onReply: (message: ChatMessage) => void;
   onSync?: (username: string) => void;
+  /** Leave out to show video times as plain text. */
+  onSeek?: (seconds: number) => void;
   className?: string;
 }
 
-export function Messages({ messages, username, onReply, onSync, className }: MessagesProps) {
+function timed(text: string, onSeek?: (seconds: number) => void) {
+  if (!onSeek) return text;
+  return splitTimestamps(text).map(({ text: part, seconds }, index) => (seconds === undefined ? part : (
+    <button
+      key={index} type="button" title={`Move the room to ${part}`}
+      className="cursor-pointer font-bold underline" onClick={() => onSeek(seconds)}
+    >
+      {part}
+    </button>
+  )));
+}
+
+export function Messages({ messages, username, onReply, onSync, onSeek, className }: MessagesProps) {
   const log = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id;
 
@@ -32,7 +46,7 @@ export function Messages({ messages, username, onReply, onSync, className }: Mes
           const target = message.positionCheck?.syncTarget;
           return (
             <div key={message.id} className="flex flex-col items-center gap-1 text-center">
-              <p className="text-sm whitespace-pre-line text-muted-foreground">{message.text}</p>
+              <p className="text-sm whitespace-pre-line text-muted-foreground">{timed(message.text, onSeek)}</p>
               {target && onSync && <Button onClick={() => onSync(target)}>Sync everyone to {target}</Button>}
             </div>
           );
@@ -54,7 +68,7 @@ export function Messages({ messages, username, onReply, onSync, className }: Mes
                     {message.replyTo.sender}: {message.replyTo.text}
                   </span>
                 )}
-                {message.text}
+                {timed(message.text, onSeek)}
               </div>
               <Button
                 variant="ghost" size="icon" aria-label={`Reply to ${mine ? 'yourself' : message.sender}`}
