@@ -5,6 +5,7 @@ import { DOCKS, useDock, type Dock } from './dock';
 import { startDrag, type Drag } from './drag';
 import { PanelRoom } from './PanelRoom';
 import { ResizeGrip } from './ResizeGrip';
+import { ShrinkPage } from './ShrinkPage';
 import { fit, place } from './size';
 import { useSize } from './useSize';
 
@@ -79,6 +80,7 @@ export function Panel({ host, storage, onClose }: PanelProps) {
         {/* Last, so it isn't the first thing the keyboard reaches. */}
         <ResizeGrip dock={dock} size={size} screen={screen} onPreview={preview} onSave={save} />
       </aside>
+      {dock !== 'float' && <ShrinkPage side={dock} space={dock === 'bottom' ? shown.height : shown.width} />}
       {drag?.snap && (
         <div
           aria-hidden="true"
