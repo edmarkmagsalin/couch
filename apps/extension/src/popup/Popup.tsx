@@ -1,7 +1,8 @@
 import { createRoom, joinRoom, leaveRoom, type Membership } from '@couch/core';
 import { Button, Card, Lobby, ThemeToggle } from '@couch/ui';
-import { LogOut, MonitorPlay } from 'lucide-react';
+import { LogOut, MonitorPause, MonitorPlay } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { TAB_KEY, type SyncedTab } from '../messages';
 import { clearRoom, readName, readRoom, saveRoom } from '../room-store';
 import { getClient } from '../client';
 import { readStatus, STATUS_KEY, type Status } from '../status';
@@ -18,6 +19,15 @@ export function Popup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState<Status | null>(null);
+  const [synced, setSynced] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<number | null>(null);
+
+  useEffect(() => {
+    void chrome.storage.session.get(TAB_KEY).then((stored) => {
+      setSynced((stored[TAB_KEY] as SyncedTab | undefined)?.id ?? null);
+    });
+    void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => setActiveTab(tab?.id ?? null));
+  }, []);
 
   useEffect(() => {
     void readStatus().then(setStatus);
@@ -69,12 +79,21 @@ export function Popup() {
     ? joinRoom(getClient(), code, options(username))
     : createRoom(getClient(), options(username))));
 
-  async function testVideo() {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const syncingThis = synced !== null && synced === activeTab;
+
+  async function toggleSync() {
+    setError('');
+    if (syncingThis || activeTab === null) {
+      await chrome.storage.session.remove(TAB_KEY);
+      return setSynced(null);
+    }
+    await chrome.storage.session.set({ [TAB_KEY]: { id: activeTab, publish: true } });
     try {
-      await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, files: ['content.js'] });
-      window.close();
+      await chrome.scripting.executeScript({ target: { tabId: activeTab }, files: ['content.js'] });
+      setSynced(activeTab);
     } catch {
+      await chrome.storage.session.remove(TAB_KEY);
+      setSynced(null);
       setError('This page doesn’t allow extensions.');
     }
   }
@@ -106,18 +125,21 @@ export function Popup() {
                 variant="glass" size="icon" aria-label="Leave room" title="Leave room" disabled={busy}
                 onClick={() => void run(async () => {
                   await leaveRoom(getClient(), room);
+                  await chrome.storage.session.remove(TAB_KEY);
+                  setSynced(null);
                   return null;
                 })}
               >
                 <LogOut aria-hidden="true" />
               </Button>
             </Card>
+            <Button variant={syncingThis ? 'glass' : 'default'} onClick={() => void toggleSync()}>
+              {syncingThis ? <MonitorPause aria-hidden="true" /> : <MonitorPlay aria-hidden="true" />}
+              {syncingThis ? 'Stop syncing this tab' : 'Sync this tab'}
+            </Button>
             <output className="text-sm text-destructive">{error}</output>
           </>
         )}
-        <Button variant="glass" onClick={() => void testVideo()}>
-          <MonitorPlay aria-hidden="true" />Video test on this tab
-        </Button>
       </div>
     </>
   );

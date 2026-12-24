@@ -1,8 +1,13 @@
-import { connectPresence, listUsernames, type Membership } from '@couch/core';
+import {
+  connectPresence, currentPosition, fetchPlayback, followPlayback, listUsernames, logMediaChange,
+  logPlaybackAction, measureClockOffset, setPlayback, type Membership, type PlaybackState,
+} from '@couch/core';
 import { getClient } from './client';
 import { createConnector } from './connector';
+import { PORT_NAME, TAB_KEY, type FromTab, type SyncedTab, type VideoState } from './messages';
 import { readRoom } from './room-store';
 import { writeStatus, type Status } from './status';
+import { createTabSync } from './tab-sync';
 
 const ALARM = 'couch-reconnect';
 
@@ -13,17 +18,103 @@ const update = (change: Partial<Status>) => {
 };
 const fail = () => update({ problem: 'Connection problem. Retrying.' });
 
-const connect = createConnector(async (room: Membership) => {
-  update({ code: room.code, online: [], host: room.host, problem: '' });
-  return connectPresence(getClient(), room, {
+/** The room that is connected, and how far this computer's clock is off. */
+let live: Membership | null = null;
+let offset = 0;
+let port: chrome.runtime.Port | null = null;
+
+const toVideo = (state: PlaybackState): VideoState =>
+  ({ status: state.status, timestamp: currentPosition(state, Date.now() + offset) });
+
+const room = () => {
+  if (!live) throw new Error('Not connected to a room');
+  return live.code;
+};
+
+const tabSync = createTabSync({
+  roomState: async () => toVideo(await fetchPlayback(getClient(), room())),
+  setPlayback: (timestamp, state) => setPlayback(getClient(), room(), timestamp, state),
+  logAction: (action, timestamp) => logPlaybackAction(getClient(), room(), action, timestamp),
+  logMedia: (title) => logMediaChange(getClient(), room(), title),
+  send: (message) => port?.postMessage(message),
+  onError: fail,
+});
+
+const readTab = async () =>
+  (await chrome.storage.session.get(TAB_KEY))[TAB_KEY] as SyncedTab | undefined;
+
+const connect = createConnector(async (next: Membership) => {
+  live = null;
+  update({ code: next.code, online: [], host: next.host, problem: '' });
+  const open = await connectPresence(getClient(), next, {
     clientType: 'extension',
     onChange: ({ participants, host }) => update({ online: listUsernames(participants, host), host }),
-    onConnected: () => update({ problem: '' }),
+    onConnected: () => {
+      update({ problem: '' });
+      // Catches up after a reconnect.
+      if (live && port) void tabSync.apply();
+    },
     onError: fail,
   });
+  offset = await measureClockOffset(getClient()).catch(() => 0);
+  followPlayback(open.channel, next.userId, (state, own) => {
+    if (!own) port?.postMessage({ type: 'apply', state: toVideo(state) });
+  });
+  live = next;
+  if (port) void tabSync.apply();
+  return open;
 }, fail);
 
-const sync = () => void readRoom().then(connect);
+const sync = () => void readRoom().then((saved) => {
+  if (!saved) live = null;
+  return connect(saved);
+});
+
+chrome.runtime.onConnect.addListener((incoming) => {
+  if (incoming.name !== PORT_NAME) return;
+  // Messages wait until the chosen tab is checked and the room is connected.
+  let ready = readTab().then(async (tab) => {
+    if (!tab || tab.id !== incoming.sender?.tab?.id) {
+      incoming.postMessage({ type: 'stop' });
+      return false;
+    }
+    port = incoming;
+    await readRoom().then(connect);
+    return true;
+  });
+  incoming.onMessage.addListener((message: FromTab) => {
+    ready = ready.then(async (chosen) => {
+      if (!chosen || !live) return chosen;
+      const tab = await readTab();
+      const publish = message.type === 'ready' && !!tab?.publish && live.username === status.host;
+      if (message.type === 'ready' && tab?.publish) {
+        await chrome.storage.session.set({ [TAB_KEY]: { ...tab, publish: false } });
+      }
+      void tabSync.handle(message, publish);
+      return chosen;
+    });
+  });
+  incoming.onDisconnect.addListener(() => {
+    if (port === incoming) port = null;
+  });
+});
+
+chrome.storage.session.onChanged.addListener((changes) => {
+  const change = changes[TAB_KEY];
+  if (change && (change.newValue as SyncedTab | undefined)?.id !== port?.sender?.tab?.id) {
+    port?.postMessage({ type: 'stop' });
+    port = null;
+  }
+});
+
+// A new page in the synced tab needs the script again. Allowed until it leaves the site.
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status !== 'complete') return;
+  void readTab().then(async (tab) => {
+    if (tab?.id !== tabId) return;
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+  }).catch(() => chrome.storage.session.remove(TAB_KEY));
+});
 
 chrome.storage.local.onChanged.addListener((changes) => {
   if ('couch-room' in changes) sync();
