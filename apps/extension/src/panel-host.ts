@@ -1,5 +1,5 @@
 import { createRoom, joinRoom, leaveRoom, sendMessage, type OutgoingMessage } from '@couch/core';
-import { CHAT_PORT, type ChatFeed } from './chat-feed';
+import { CHAT_PORT, type ChatFeed, type ChatSignal } from './chat-feed';
 import { getClient } from './client';
 import { TAB_KEY } from './messages';
 import { panelKey, type PanelReply, type PanelRequest } from './panel-messages';
@@ -38,8 +38,9 @@ async function restore(tabId: number) {
 export function servePanel(chat: ChatFeed) {
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== CHAT_PORT || port.sender?.id !== chrome.runtime.id) return;
-    const stop = chat.listen((update) => port.postMessage(update));
-    port.onDisconnect.addListener(stop);
+    const panel = chat.listen((update) => port.postMessage(update));
+    port.onMessage.addListener((signal: ChatSignal) => panel.receive(signal));
+    port.onDisconnect.addListener(panel.stop);
   });
 
   // Lets the panel read the connection status.

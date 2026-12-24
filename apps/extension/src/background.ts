@@ -1,6 +1,6 @@
 import {
-  checkPositions, connectPresence, connectRequests, currentPosition, fetchHistory, fetchJoinState, fetchPlayback,
-  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, measureClockOffset, publishVolume,
+  checkPositions, connectPresence, connectRequests, connectTyping, currentPosition, fetchHistory, fetchJoinState, fetchPlayback,
+  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
   REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback,
   type Membership, type Participant, type PlaybackState, type Requests,
 } from '@couch/core';
@@ -66,7 +66,14 @@ const tabSync = createTabSync({
   onError: fail,
 });
 
-const chat = createChatFeed((code) => fetchHistory(getClient(), code), fail);
+const chat = createChatFeed(
+  (code) => fetchHistory(getClient(), code),
+  async (messages) => {
+    if (live) await markSeen(getClient(), live, messages);
+  },
+  // Not `fail`: a missed seen mark is no reason to report the connection.
+  (error) => console.warn('Couch: chat update failed', error),
+);
 
 const readTab = async () =>
   (await chrome.storage.session.get(TAB_KEY))[TAB_KEY] as SyncedTab | undefined;
@@ -111,6 +118,9 @@ const connect = createConnector(async (next: Membership) => {
   channel = open.channel;
   if (port) void tabSync.apply();
 
+  const typist = connectTyping(open.channel, next, (names) => chat.setTyping(next.code, names), fail);
+  chat.connectTyper(typist.setTyping);
+
   // The database drops a second report, if the host's remote is also open.
   const stopChecks = scheduleStatusChecks(
     () => status.host === next.username,
@@ -126,6 +136,8 @@ const connect = createConnector(async (next: Membership) => {
   return {
     disconnect: async () => {
       stopChecks();
+      chat.connectTyper(() => {});
+      typist.stop();
       await open.disconnect();
     },
   };

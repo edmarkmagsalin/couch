@@ -1,7 +1,7 @@
 import type { ChatMessage, Membership, OutgoingMessage } from '@couch/core';
 import { ChatView } from '@couch/ui';
-import { useEffect, useState } from 'react';
-import { CHAT_PORT, type ChatUpdate } from '../chat-feed';
+import { useEffect, useRef, useState } from 'react';
+import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 
 async function send(message: OutgoingMessage) {
@@ -13,6 +13,16 @@ async function send(message: OutgoingMessage) {
 /** The service worker holds the connection; this only shows what it sends. */
 export function PanelChat({ room }: { room: Membership }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [typing, setTyping] = useState<string[]>([]);
+  const link = useRef<chrome.runtime.Port | null>(null);
+
+  const signal = (message: ChatSignal) => {
+    try {
+      link.current?.postMessage(message);
+    } catch {
+      // Disconnected: the port is about to be replaced.
+    }
+  };
 
   useEffect(() => {
     let port: chrome.runtime.Port | null = null;
@@ -22,11 +32,16 @@ export function PanelChat({ room }: { room: Membership }) {
       // `id` is gone once the extension is reloaded or removed.
       if (stopped || !chrome.runtime?.id) return;
       port = chrome.runtime.connect({ name: CHAT_PORT });
+      link.current = port;
       port.onMessage.addListener((update: ChatUpdate) => {
-        if (update.code === room.code) setMessages(update.messages);
+        if (update.code !== room.code) return;
+        setMessages(update.messages);
+        setTyping(update.typing);
       });
       // The service worker restarted: connect again.
       port.onDisconnect.addListener(() => {
+        link.current = null;
+        setTyping([]);
         timer = setTimeout(connect, 1_000);
       });
     }
@@ -34,14 +49,26 @@ export function PanelChat({ room }: { room: Membership }) {
     return () => {
       stopped = true;
       clearTimeout(timer);
+      link.current = null;
       port?.disconnect();
     };
   }, [room.code]);
+
+  // Messages count as seen only while they are on screen.
+  useEffect(() => {
+    const seen = () => {
+      if (document.visibilityState === 'visible' && messages.length) signal({ type: 'visible' });
+    };
+    seen();
+    document.addEventListener('visibilitychange', seen);
+    return () => document.removeEventListener('visibilitychange', seen);
+  }, [messages]);
 
   return (
     <ChatView
       className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
       username={room.username} messages={messages} onSend={send}
+      typing={typing} setTyping={(isTyping) => signal({ type: 'typing', isTyping })}
     />
   );
 }

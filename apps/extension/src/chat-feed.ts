@@ -4,7 +4,15 @@ import { mergeMessages, type ChatMessage } from '@couch/core';
 export interface ChatUpdate {
   code: string;
   messages: ChatMessage[];
+  /** Other people typing right now. */
+  typing: string[];
 }
+
+/** What a panel tells the service worker over the same port. */
+export type ChatSignal =
+  | { type: 'typing'; isTyping: boolean }
+  /** The messages are on screen. */
+  | { type: 'visible' };
 
 export const CHAT_PORT = 'couch-chat';
 
@@ -13,16 +21,18 @@ type Listener = (update: ChatUpdate) => void;
 /** Keeps the current room's messages and passes them to the panels. */
 export function createChatFeed(
   fetch: (code: string) => Promise<ChatMessage[]>,
+  markSeen: (messages: ChatMessage[]) => Promise<void>,
   onError: (error: unknown) => void,
 ) {
-  let state: ChatUpdate = { code: '', messages: [] };
+  let state: ChatUpdate = { code: '', messages: [], typing: [] };
+  let typer: (isTyping: boolean) => void = () => {};
   const listeners = new Set<Listener>();
   const publish = () => listeners.forEach((listener) => listener(state));
 
   const add = (code: string, messages: ChatMessage[]) => {
     // Late results from a room that was left are dropped.
     if (code !== state.code) return;
-    state = { code, messages: mergeMessages(state.messages, messages) };
+    state = { ...state, messages: mergeMessages(state.messages, messages) };
     publish();
   };
 
@@ -38,15 +48,33 @@ export function createChatFeed(
     /** Pass an empty code after leaving. */
     setRoom(code: string) {
       if (code === state.code) return;
-      state = { code, messages: [] };
+      state = { code, messages: [], typing: [] };
       publish();
     },
-    /** Returns a function that stops listening. */
+    setTyping(code: string, typing: string[]) {
+      if (code !== state.code) return;
+      state = { ...state, typing };
+      publish();
+    },
+    /** How to tell the room that this person is typing. Set on each connection. */
+    connectTyper(next: (isTyping: boolean) => void) {
+      typer = next;
+    },
     listen(listener: Listener) {
       listeners.add(listener);
       listener(state);
       void load();
-      return () => void listeners.delete(listener);
+      return {
+        receive(signal: ChatSignal) {
+          if (signal.type === 'typing') typer(signal.isTyping);
+          else void markSeen(state.messages).catch(onError);
+        },
+        stop() {
+          listeners.delete(listener);
+          // A closed panel can't say that it stopped typing.
+          typer(false);
+        },
+      };
     },
   };
 }
