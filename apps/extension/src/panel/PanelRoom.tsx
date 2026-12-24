@@ -1,5 +1,5 @@
 import type { Membership } from '@couch/core';
-import { Button, Lobby } from '@couch/ui';
+import { Button, cn, Lobby } from '@couch/ui';
 import { Copy, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
@@ -8,7 +8,7 @@ import { readStatus, STATUS_KEY, type Status } from '../status';
 import { PanelChat } from './PanelChat';
 
 /** The lobby, or the room this browser is in. Follows changes made in the popup too. */
-export function PanelRoom() {
+export function PanelRoom({ wide }: { wide: boolean }) {
   // `undefined` while storage is being read.
   const [room, setRoom] = useState<Membership | null>();
   const [name, setName] = useState('');
@@ -64,7 +64,7 @@ export function PanelRoom() {
   if (room === undefined) return null;
   if (room === null) {
     return (
-      <div className="flex flex-col gap-3 overflow-auto p-3">
+      <div className="mx-auto flex w-full max-w-90 flex-col gap-3 overflow-auto p-3">
         <Lobby
           initialName={name} initialCode="" busy={busy} error={error}
           onEnter={(username, code) => void ask(code
@@ -80,9 +80,9 @@ export function PanelRoom() {
   const names = live?.online.map((user) => (user === live.host ? `${user} (host)` : user)).join(', ');
 
   return (
-    <>
-      <div className="flex items-center gap-2 border-b p-2">
-        <div className="min-w-0 flex-1">
+    <div className={cn('flex min-h-0 flex-1', wide ? 'flex-row' : 'flex-col')}>
+      <div className={cn('flex items-center gap-2 p-2', wide ? 'w-52 shrink-0 flex-wrap content-start border-r' : 'border-b')}>
+        <div className={cn('min-w-0', wide ? 'basis-full' : 'flex-1')}>
           <h1 className="font-semibold">Room {room.code}</h1>
           <output className="block text-sm break-words text-muted-foreground">
             {live?.problem || names || 'Connecting...'}
@@ -101,8 +101,10 @@ export function PanelRoom() {
           <LogOut aria-hidden="true" />
         </Button>
       </div>
-      <output className="px-3 pt-2 text-sm text-muted-foreground">{error || note}</output>
-      <PanelChat key={room.code} room={room} />
-    </>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <output className="px-3 pt-2 text-sm text-muted-foreground">{error || note}</output>
+        <PanelChat key={room.code} room={room} />
+      </div>
+    </div>
   );
 }
