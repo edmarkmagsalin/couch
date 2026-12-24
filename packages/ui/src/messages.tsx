@@ -1,4 +1,4 @@
-import { splitTimestamps, type ChatMessage } from '@couch/core';
+import { isEmojiOnly, splitTimestamps, type ChatMessage } from '@couch/core';
 import { Reply } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Button } from './components/button';
@@ -53,13 +53,17 @@ export function Messages({ messages, username, onReply, onSync, onSeek, classNam
         }
         const mine = message.sender === username;
         const seen = message.seenBy?.filter((name) => name !== username) ?? [];
+        const emoji = isEmojiOnly(message.text);
+        // As in v1.18: lone emoji have no bubble, unless they answer a message.
+        const bare = emoji && !message.replyTo;
         return (
           <div key={message.id} className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
             <div className={cn('flex max-w-full items-center gap-0.5', mine && 'flex-row-reverse')}>
               <div
                 className={cn(
-                  'min-w-0 rounded-xl px-3 py-1.5 break-words whitespace-pre-wrap',
-                  mine ? 'bg-primary text-primary-foreground' : 'bg-secondary',
+                  'min-w-0 break-words whitespace-pre-wrap',
+                  !bare && 'rounded-xl px-3 py-1.5',
+                  !bare && (mine ? 'bg-primary text-primary-foreground' : 'bg-secondary'),
                 )}
               >
                 {!mine && <span className="block text-xs font-semibold">{message.sender}</span>}
@@ -68,7 +72,7 @@ export function Messages({ messages, username, onReply, onSync, onSeek, classNam
                     {message.replyTo.sender}: {message.replyTo.text}
                   </span>
                 )}
-                {timed(message.text, onSeek)}
+                {emoji ? <span className="block text-[32px] leading-tight">{message.text}</span> : timed(message.text, onSeek)}
               </div>
               <Button
                 variant="ghost" size="icon" aria-label={`Reply to ${mine ? 'yourself' : message.sender}`}
