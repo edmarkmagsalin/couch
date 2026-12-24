@@ -2,10 +2,14 @@ import { listUsernames, type Membership } from '@couch/core';
 import { Button, Card } from '@couch/ui';
 import { Link, LogOut } from 'lucide-react';
 import { Chat } from './Chat';
+import { Controls } from './Controls';
+import { usePlayback } from './usePlayback';
 import { useRoom } from './useRoom';
 
 export function Room({ membership, onLeave }: { membership: Membership; onLeave: () => void }) {
-  const { room, messages, typing, note, setNote, setTyping } = useRoom(membership);
+  const { channel, connects, room, messages, typing, note, setNote, setTyping } = useRoom(membership);
+  const devices = room.participants.map(({ id }) => id).join();
+  const playback = usePlayback(membership, channel, `${connects}:${devices}`);
 
   const names = listUsernames(room.participants, room.host)
     .map((name) => (name === room.host ? `${name} (host)` : name));
@@ -35,6 +39,7 @@ export function Room({ membership, onLeave }: { membership: Membership; onLeave:
       </Card>
       <output className="text-sm text-muted-foreground">{note}</output>
       <Chat membership={membership} messages={messages} typing={typing} setTyping={setTyping} />
+      <Controls playback={playback} />
     </>
   );
 }

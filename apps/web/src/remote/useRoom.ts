@@ -2,6 +2,7 @@ import {
   connectPresence, connectTyping, fetchHistory, followMessages, markSeen, mergeMessages,
   type ChatMessage, type Membership, type RoomState,
 } from '@couch/core';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useEffect, useRef, useState } from 'react';
 import { getClient } from './client';
 
@@ -14,6 +15,8 @@ export function useRoom(membership: Membership) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [typing, setTypingNames] = useState<string[]>([]);
   const [note, setNote] = useState('Connecting...');
+  const [channel, setChannel] = useState<RealtimeChannel | null>(null);
+  const [connects, setConnects] = useState(0);
   const typer = useRef<(isTyping: boolean) => void>(() => {});
   const marked = useRef(new Set<string>());
 
@@ -39,6 +42,7 @@ export function useRoom(membership: Membership) {
         onConnected: () => {
           if (!active) return;
           setNote('');
+          setConnects((count) => count + 1);
           loadHistory();
         },
         onError: fail,
@@ -46,6 +50,7 @@ export function useRoom(membership: Membership) {
       followMessages(client, open.channel, membership.code, (message) => add([message]), fail);
       const typist = connectTyping(open.channel, membership, setTypingNames, fail);
       typer.current = typist.setTyping;
+      setChannel(open.channel);
       stopTyping = typist.stop;
       loadHistory();
       return open;
@@ -80,5 +85,5 @@ export function useRoom(membership: Membership) {
     return () => document.removeEventListener('visibilitychange', mark);
   }, [messages, membership]);
 
-  return { room, messages, typing, note, setNote, setTyping: (value: boolean) => typer.current(value) };
+  return { channel, connects, room, messages, typing, note, setNote, setTyping: (value: boolean) => typer.current(value) };
 }
