@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build && vite build -c vite.popup.config.ts",
+    "build": "vite build && vite build -c vite.popup.config.ts && vite build -c vite.background.config.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },

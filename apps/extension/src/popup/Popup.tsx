@@ -1,16 +1,10 @@
-import { createCouchClient, createRoom, joinRoom, leaveRoom, type Membership } from '@couch/core';
+import { createRoom, joinRoom, leaveRoom, type Membership } from '@couch/core';
 import { Button, Card, Lobby, ThemeToggle } from '@couch/ui';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { LogOut, MonitorPlay } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { clearRoom, readName, readRoom, saveRoom } from '../room-store';
-import { chromeStorage } from '../storage';
-
-let client: SupabaseClient | undefined;
-const getClient = () => (client ??= createCouchClient({
-  url: import.meta.env.VITE_SUPABASE_URL,
-  publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-}, chromeStorage));
+import { getClient } from '../client';
+import { readStatus, STATUS_KEY, type Status } from '../status';
 
 const messageOf = (error: unknown) =>
   (error as { message?: string } | null)?.message || 'Something went wrong. Try again.';
@@ -23,6 +17,16 @@ export function Popup() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState<Status | null>(null);
+
+  useEffect(() => {
+    void readStatus().then(setStatus);
+    const follow = (changes: Record<string, chrome.storage.StorageChange>) => {
+      if (STATUS_KEY in changes) setStatus(changes[STATUS_KEY]!.newValue as Status);
+    };
+    chrome.storage.session.onChanged.addListener(follow);
+    return () => chrome.storage.session.onChanged.removeListener(follow);
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -75,6 +79,10 @@ export function Popup() {
     }
   }
 
+  // A status left over from another room says nothing about this one.
+  const live = status && status.code === room?.code ? status : null;
+  const names = live?.online.map((name) => (name === live.host ? `${name} (host)` : name)).join(', ');
+
   return (
     <>
       <div aria-hidden="true" className="backdrop-glow opacity-90" />
@@ -90,6 +98,9 @@ export function Popup() {
               <div className="min-w-0 flex-1">
                 <h1 className="font-semibold select-all">Room {room.code}</h1>
                 <p className="text-sm break-words text-muted-foreground">You are {room.username}</p>
+                <output className="text-sm break-words text-muted-foreground">
+                  {live?.problem || (names ? `Online: ${names}` : 'Connecting...')}
+                </output>
               </div>
               <Button
                 variant="glass" size="icon" aria-label="Leave room" title="Leave room" disabled={busy}
