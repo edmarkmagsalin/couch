@@ -70,8 +70,8 @@ export function ResizeGrip({ dock, handle = 'se', size, screen, onPreview, onSav
       type="button" aria-label={grip.label} title={`${grip.label}: drag or use arrow keys`}
       // The sides already cover every direction by keyboard, so corners are skipped.
       tabIndex={dock === 'float' && handle.length === 2 ? -1 : 0}
-      // Only the cursor shows it, except for keyboard users.
-      className={cn('absolute z-10 touch-none focus-visible:bg-primary/40', grip.className)}
+      // Hidden until hovered or focused.
+      className={cn('absolute z-10 touch-none hover:bg-primary/40 focus-visible:bg-primary/40', grip.className)}
       onPointerDown={start} onKeyDown={press}
     />
   );
