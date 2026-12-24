@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { after } from './cleared';
-import { fly, isReaction, REACTIONS } from './reactions';
+import { EmojiBar } from './EmojiBar';
+import { fly, isReaction } from './reactions';
 import { SyncBar } from './SyncBar';
 import { NONE_UNREAD, summarize, unreadMessages, type Unread } from './unread';
 
@@ -126,18 +127,9 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
         username={room.username} messages={shown} onSync={sync} onSeek={seek}
         actions={(
           <>
-            <div className="flex min-w-0 flex-1 flex-wrap">
-              {REACTIONS.map((emoji) => (
-                <Button
-                  key={emoji} variant="ghost" size="icon" className="size-8 text-lg" aria-label={`React with ${emoji}`}
-                  onClick={() => react(emoji)}
-                >
-                  {emoji}
-                </Button>
-              ))}
-            </div>
+            <EmojiBar onPick={react} />
             <Button
-              variant="glass" size="icon" disabled={busy} aria-label="Share video time" title="Share video time"
+              variant="glass" size="icon" className="size-8 shrink-0" disabled={busy} aria-label="Share video time" title="Share video time"
               onClick={() => void act({ type: 'share-time' })}
             >
               <Clock aria-hidden="true" />

@@ -30,7 +30,7 @@ export function SyncBar({ messages, username, busy, problem, onCheck, onSync }: 
         </Button>
       )}
       <Button
-        variant="glass" size="icon" disabled={busy} aria-label="Check playback times" title="Check playback times"
+        variant="glass" size="icon" className="size-8" disabled={busy} aria-label="Check playback times" title="Check playback times"
         onClick={onCheck}
       >
         <Timer aria-hidden="true" />

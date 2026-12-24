@@ -39,7 +39,8 @@ export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeigh
 
 export const MIN_OPACITY = 40;
 const MIN = 280;
-const FLOAT_MIN_HEIGHT = 320;
+/** Leaves room for a few messages under the controls. */
+const FLOAT_MIN_HEIGHT = 440;
 /** The space around the floating panel, on both sides together. */
 const FLOAT_GAP = 24;
 /** How close to an edge the pointer has to be to dock. */

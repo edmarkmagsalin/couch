@@ -91,3 +91,9 @@ describe('bubble position', () => {
     expect(anchorStyle(saved, { width: 400, height: 600 })).toEqual({ left: 'auto', right: 352, top: 10, bottom: 'auto' });
   });
 });
+
+describe('smallest floating panel', () => {
+  it('keeps enough height for the chat', () => {
+    expect(fit({ ...DEFAULT_SIZE, floatHeight: 100 }, 'float', screen).height).toBe(440);
+  });
+});

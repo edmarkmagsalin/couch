@@ -104,19 +104,19 @@ export function PanelRoom({ wide, hidden, onUnread }: {
           </output>
         </div>
         <Button
-          variant="glass" size="icon" aria-label="Copy room code" title="Copy room code"
+          variant="glass" size="icon" className="size-8" aria-label="Copy room code" title="Copy room code"
           onClick={() => void copyCode(room.code)}
         >
           <Copy aria-hidden="true" />
         </Button>
         <Button
-          variant="glass" size="icon" aria-label="Clear chat on this device" title="Clear chat on this device"
+          variant="glass" size="icon" className="size-8" aria-label="Clear chat on this device" title="Clear chat on this device"
           disabled={!latest} onClick={() => cleared.clear(latest)}
         >
           <Eraser aria-hidden="true" />
         </Button>
         <Button
-          variant="glass" size="icon" aria-label="Leave room" title="Leave room" disabled={busy}
+          variant="glass" size="icon" className="size-8" aria-label="Leave room" title="Leave room" disabled={busy}
           onClick={() => void ask({ type: 'room', action: 'leave' })}
         >
           <LogOut aria-hidden="true" />
