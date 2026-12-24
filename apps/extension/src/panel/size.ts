@@ -5,6 +5,8 @@ export interface PanelSize {
   width: number;
   floatWidth: number;
   floatHeight: number;
+  /** Of the floating panel, in percent. */
+  opacity: number;
   /** Top left of the floating panel. `null` until it is first moved or resized. */
   position: Point | null;
   /** `null` until the bubble is first dragged. */
@@ -33,8 +35,9 @@ export interface Screen {
   height: number;
 }
 
-export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeight: 560, position: null, bubble: null };
+export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeight: 560, opacity: 100, position: null, bubble: null };
 
+export const MIN_OPACITY = 40;
 const MIN = 280;
 const FLOAT_MIN_HEIGHT = 320;
 /** The space around the floating panel, on both sides together. */
@@ -56,6 +59,7 @@ export function parseSize(value: unknown): PanelSize {
   };
   return {
     width: read('width'), floatWidth: read('floatWidth'), floatHeight: read('floatHeight'),
+    opacity: clamp(read('opacity'), MIN_OPACITY, 100),
     position: Number.isFinite(point?.x) && Number.isFinite(point?.y) ? { x: point!.x!, y: point!.y! } : null,
     bubble: Number.isFinite(bubble?.x) && Number.isFinite(bubble?.y)
       ? { x: bubble!.x!, y: bubble!.y!, fromRight: !!bubble!.fromRight, fromBottom: !!bubble!.fromBottom }

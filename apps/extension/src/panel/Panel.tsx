@@ -1,4 +1,4 @@
-import { Button, cn, ThemeToggle, type ThemeStorage, type ThemeTarget } from '@couch/ui';
+import { Button, cn, Slider, ThemeToggle, type ThemeStorage, type ThemeTarget } from '@couch/ui';
 import { PanelLeft, PanelRight, PictureInPicture2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Bubble } from './Bubble';
@@ -8,7 +8,7 @@ import { PanelRoom } from './PanelRoom';
 import { ResizeGrip } from './ResizeGrip';
 import { isToggleShortcut } from './shortcut';
 import { ShrinkPage } from './ShrinkPage';
-import { HANDLES, fit, place } from './size';
+import { HANDLES, MIN_OPACITY, fit, place } from './size';
 import { NONE_UNREAD } from './unread';
 import { useSize } from './useSize';
 
@@ -81,6 +81,8 @@ export function Panel({ host, storage, events, startHidden, onHidden }: PanelPro
           top: at?.y,
           width: shown.width,
           height: dock === 'float' ? shown.height : undefined,
+          // Docked, the panel sits beside the page, so there is nothing to see through to.
+          opacity: dock === 'float' ? size.opacity / 100 : undefined,
         }}
       >
         <div aria-hidden="true" className="backdrop-glow" />
@@ -106,6 +108,16 @@ export function Panel({ host, storage, events, startHidden, onHidden }: PanelPro
             <X aria-hidden="true" />
           </Button>
         </header>
+        {dock === 'float' && (
+          <label className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
+            Opacity
+            <Slider
+              className="h-8 min-w-0 flex-1" min={MIN_OPACITY} max={100} step={5} value={size.opacity}
+              // Saved as it changes: keyboards and screen readers have no "drop".
+              onChange={(event) => save({ ...size, opacity: Number(event.target.value) })}
+            />
+          </label>
+        )}
         <PanelRoom wide={shown.width > 560} hidden={hidden} onUnread={setUnread} />
         {/* Last, so it isn't the first thing the keyboard reaches. */}
         {(dock === 'float' ? HANDLES : [undefined]).map((handle) => (

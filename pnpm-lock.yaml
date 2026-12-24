@@ -454,7 +454,25 @@ importers:
         specifier: ^4.0.0
         version: 4.1.12(@types/node@26.6.1)(vite@8.4.5(@types/node@26.6.1)(jiti@2.7.0))
 
+  supabase:
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.3.0
+        version: 0.3.16
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: ^4.0.0
+        version: 4.1.12(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))
+
 packages:
+
+  '@electric-sql/pglite@0.3.16':
+    resolution: {integrity: sha512-mZkZfOd9OqTMHsK+1cje8OSzfAQcpD7JmILXTl5ahdempjUDdmg4euf1biDex5/LfQIDJ3gvCu6qDgdnDxfJmA==}
 
   '@ffmpeg/core@0.12.10':
     resolution: {integrity: sha512-dzNplnn2Nxle2c2i2rrDhqcB19q9cglCkWnoMTDN9Q9l3PvdjZWd1HfSPjCNWc/p8Q3CT+Es9fWOR0UhAeYQZA==}
@@ -2101,6 +2119,8 @@ packages:
 
 snapshots:
 
+  '@electric-sql/pglite@0.3.16': {}
+
   '@ffmpeg/core@0.12.10': {}
 
   '@ffmpeg/ffmpeg@0.12.15':
@@ -2524,6 +2544,14 @@ snapshots:
       '@vitest/utils': 4.1.12
       chai: 6.3.0
       tinyrainbow: 3.2.1
+
+  '@vitest/mocker@4.1.12(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))':
+    dependencies:
+      '@vitest/spy': 4.1.12
+      estree-walker: 3.0.3
+      magic-string: 0.30.21
+    optionalDependencies:
+      vite: 8.4.5(@types/node@24.19.5)(jiti@2.7.0)
 
   '@vitest/mocker@4.1.12(vite@8.4.5(@types/node@26.6.1)(jiti@2.7.0))':
     dependencies:
@@ -3365,6 +3393,33 @@ snapshots:
       fsevents: 2.3.3
       jiti: 2.7.0
       napi-windows-process-start-time: 0.1.0
+
+  vitest@4.1.12(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0)):
+    dependencies:
+      '@vitest/expect': 4.1.12
+      '@vitest/mocker': 4.1.12(vite@8.4.5(@types/node@24.19.5)(jiti@2.7.0))
+      '@vitest/pretty-format': 4.1.12
+      '@vitest/runner': 4.1.12
+      '@vitest/snapshot': 4.1.12
+      '@vitest/spy': 4.1.12
+      '@vitest/utils': 4.1.12
+      es-module-lexer: 2.3.2
+      expect-type: 1.4.0
+      magic-string: 0.30.21
+      obug: 2.2.1
+      pathe: 2.0.3
+      picomatch: 4.0.7
+      std-env: 4.3.0
+      tinybench: 2.9.0
+      tinyexec: 1.6.0
+      tinyglobby: 0.2.17
+      tinyrainbow: 3.2.1
+      vite: 8.4.5(@types/node@24.19.5)(jiti@2.7.0)
+      why-is-node-running: 2.3.0
+    optionalDependencies:
+      '@types/node': 24.19.5
+    transitivePeerDependencies:
+      - msw
 
   vitest@4.1.12(@types/node@26.6.1)(vite@8.4.5(@types/node@26.6.1)(jiti@2.7.0)):
     dependencies:

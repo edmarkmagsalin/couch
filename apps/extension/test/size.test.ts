@@ -9,6 +9,11 @@ describe('panel size', () => {
     expect(parseSize({ width: 400, floatWidth: 'wide' })).toEqual({ ...DEFAULT_SIZE, width: 400 });
   });
 
+  it('never lets the panel get too faint', () => {
+    expect(parseSize({ opacity: 5 }).opacity).toBe(40);
+    expect(parseSize({ opacity: 70 }).opacity).toBe(70);
+  });
+
   it('keeps the panel within the screen', () => {
     const huge = { ...DEFAULT_SIZE, width: 5000, floatWidth: 5000, floatHeight: 5000 };
     expect(fit(huge, 'right', screen)).toEqual({ width: 960, height: 800 });

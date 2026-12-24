@@ -1,10 +1,11 @@
 import type { Membership } from '@couch/core';
 import { Button, cn, Lobby } from '@couch/ui';
-import { Copy, LogOut } from 'lucide-react';
+import { Copy, Eraser, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { readName, readRoom } from '../room-store';
 import { readStatus, STATUS_KEY, type Status } from '../status';
+import { useCleared } from './cleared';
 import { PanelChat } from './PanelChat';
 import { remoteLink } from './remote-link';
 import { RoomQr } from './RoomQr';
@@ -24,6 +25,8 @@ export function PanelRoom({ wide, hidden, onUnread }: {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [qr, setQr] = useState(false);
+  const [latest, setLatest] = useState(0);
+  const cleared = useCleared(room?.code ?? '');
 
   useEffect(() => {
     const load = async () => {
@@ -107,6 +110,12 @@ export function PanelRoom({ wide, hidden, onUnread }: {
           <Copy aria-hidden="true" />
         </Button>
         <Button
+          variant="glass" size="icon" aria-label="Clear chat on this device" title="Clear chat on this device"
+          disabled={!latest} onClick={() => cleared.clear(latest)}
+        >
+          <Eraser aria-hidden="true" />
+        </Button>
+        <Button
           variant="glass" size="icon" aria-label="Leave room" title="Leave room" disabled={busy}
           onClick={() => void ask({ type: 'room', action: 'leave' })}
         >
@@ -116,8 +125,14 @@ export function PanelRoom({ wide, hidden, onUnread }: {
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <output className="px-3 pt-2 text-sm text-muted-foreground">{error || note}</output>
+        {cleared.canUndo && (
+          <div className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
+            <output className="flex-1">Chat cleared on this device.</output>
+            <Button variant="glass" onClick={cleared.undo}>Undo</Button>
+          </div>
+        )}
         <PanelChat
-          key={room.code} room={room} hidden={hidden} onUnread={onUnread}
+          key={room.code} room={room} since={cleared.since} hidden={hidden} onUnread={onUnread} onLatest={setLatest}
           onRemote={() => {
             setQr(!!link);
             setNote(link ? '' : 'Remote isn’t set up yet.');

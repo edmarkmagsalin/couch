@@ -3,6 +3,7 @@ import { ChatView } from '@couch/ui';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
+import { after } from './cleared';
 import { SyncBar } from './SyncBar';
 import { NONE_UNREAD, summarize, unreadMessages, type Unread } from './unread';
 
@@ -14,11 +15,15 @@ async function ask(request: PanelRequest) {
 const send = (message: OutgoingMessage) => ask({ type: 'send', message });
 
 /** The service worker holds the connection; this only shows what it sends. */
-export function PanelChat({ room, hidden, onUnread, onRemote }: {
+export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }: {
   room: Membership;
+  /** Messages up to this time were cleared. `null` while it is being read. */
+  since: number | null;
   /** The panel is closed to its bubble. */
   hidden: boolean;
   onUnread: (unread: Unread) => void;
+  /** The time of the newest message on show, or 0 when there is none. */
+  onLatest: (time: number) => void;
   onRemote: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -79,9 +84,13 @@ export function PanelChat({ room, hidden, onUnread, onRemote }: {
     };
   }, [room.code]);
 
+  const shown = since === null ? [] : after(messages, since);
+  const latest = shown.at(-1)?.time ?? 0;
+  useEffect(() => onLatest(latest), [latest]);
+
   // Messages count as seen only while they are on screen.
   useEffect(() => {
-    if (hidden) return onUnread(summarize(unreadMessages(messages, room.username, read.current)));
+    if (hidden) return onUnread(summarize(unreadMessages(shown, room.username, read.current)));
     messages.forEach(({ id }) => id && read.current.add(id));
     onUnread(NONE_UNREAD);
     const seen = () => {
@@ -90,7 +99,7 @@ export function PanelChat({ room, hidden, onUnread, onRemote }: {
     seen();
     document.addEventListener('visibilitychange', seen);
     return () => document.removeEventListener('visibilitychange', seen);
-  }, [messages, hidden]);
+  }, [messages, since, hidden]);
 
   // Leaving the room leaves nothing to read.
   useEffect(() => () => onUnread(NONE_UNREAD), []);
@@ -103,7 +112,7 @@ export function PanelChat({ room, hidden, onUnread, onRemote }: {
       />
       <ChatView
         className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
-        username={room.username} messages={messages} onSync={sync}
+        username={room.username} messages={shown} onSync={sync}
         // Hidden command from v1.18: it shows the QR code and is never sent.
         onSend={async (message) => (message.text.trim() === '/remote' ? onRemote() : send(message))}
         typing={typing} setTyping={(isTyping) => signal({ type: 'typing', isTyping })}
