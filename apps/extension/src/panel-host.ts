@@ -52,10 +52,18 @@ export function servePanel(chat: ChatFeed) {
       const tabId = sender.tab?.id;
       if (tabId !== undefined) {
         void (request.open
-          ? chrome.storage.session.set({ [panelKey(tabId)]: true })
+          ? chrome.storage.session.set({ [panelKey(tabId)]: { hidden: !!request.hidden } })
           : chrome.storage.session.remove(panelKey(tabId)));
       }
       return;
+    }
+    if (request.type === 'panel-state') {
+      const tabId = sender.tab?.id;
+      if (tabId === undefined) return;
+      void chrome.storage.session.get(panelKey(tabId)).then((stored) => {
+        reply({ hidden: !!(stored[panelKey(tabId)] as { hidden?: boolean } | undefined)?.hidden });
+      });
+      return true;
     }
     (request.type === 'send' ? send(request.message) : changeRoom(request)).then(
       () => reply({}),

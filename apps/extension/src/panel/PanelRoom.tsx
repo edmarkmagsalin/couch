@@ -8,9 +8,14 @@ import { readStatus, STATUS_KEY, type Status } from '../status';
 import { PanelChat } from './PanelChat';
 import { remoteLink } from './remote-link';
 import { RoomQr } from './RoomQr';
+import type { Unread } from './unread';
 
 /** The lobby, or the room this browser is in. Follows changes made in the popup too. */
-export function PanelRoom({ wide }: { wide: boolean }) {
+export function PanelRoom({ wide, hidden, onUnread }: {
+  wide: boolean;
+  hidden: boolean;
+  onUnread: (unread: Unread) => void;
+}) {
   // `undefined` while storage is being read.
   const [room, setRoom] = useState<Membership | null>();
   const [name, setName] = useState('');
@@ -112,7 +117,7 @@ export function PanelRoom({ wide }: { wide: boolean }) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <output className="px-3 pt-2 text-sm text-muted-foreground">{error || note}</output>
         <PanelChat
-          key={room.code} room={room}
+          key={room.code} room={room} hidden={hidden} onUnread={onUnread}
           onRemote={() => {
             setQr(!!link);
             setNote(link ? '' : 'Remote isn’t set up yet.');

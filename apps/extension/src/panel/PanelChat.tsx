@@ -3,6 +3,7 @@ import { ChatView } from '@couch/ui';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
+import { NONE_UNREAD, summarize, unreadMessages, type Unread } from './unread';
 
 async function send(message: OutgoingMessage) {
   const request: PanelRequest = { type: 'send', message };
@@ -11,10 +12,17 @@ async function send(message: OutgoingMessage) {
 }
 
 /** The service worker holds the connection; this only shows what it sends. */
-export function PanelChat({ room, onRemote }: { room: Membership; onRemote: () => void }) {
+export function PanelChat({ room, hidden, onUnread, onRemote }: {
+  room: Membership;
+  /** The panel is closed to its bubble. */
+  hidden: boolean;
+  onUnread: (unread: Unread) => void;
+  onRemote: () => void;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [typing, setTyping] = useState<string[]>([]);
   const link = useRef<chrome.runtime.Port | null>(null);
+  const read = useRef(new Set<string>());
 
   const signal = (message: ChatSignal) => {
     try {
@@ -56,13 +64,19 @@ export function PanelChat({ room, onRemote }: { room: Membership; onRemote: () =
 
   // Messages count as seen only while they are on screen.
   useEffect(() => {
+    if (hidden) return onUnread(summarize(unreadMessages(messages, room.username, read.current)));
+    messages.forEach(({ id }) => id && read.current.add(id));
+    onUnread(NONE_UNREAD);
     const seen = () => {
       if (document.visibilityState === 'visible' && messages.length) signal({ type: 'visible' });
     };
     seen();
     document.addEventListener('visibilitychange', seen);
     return () => document.removeEventListener('visibilitychange', seen);
-  }, [messages]);
+  }, [messages, hidden]);
+
+  // Leaving the room leaves nothing to read.
+  useEffect(() => () => onUnread(NONE_UNREAD), []);
 
   return (
     <ChatView

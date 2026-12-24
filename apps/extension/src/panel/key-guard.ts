@@ -1,3 +1,5 @@
+import { isToggleShortcut } from './shortcut';
+
 const EVENTS = ['keydown', 'keyup', 'keypress'] as const;
 
 /** Whether a key event comes from a text field inside `host`. */
@@ -15,6 +17,8 @@ export function isTypingIn(path: readonly unknown[], host: unknown) {
  */
 export function guardKeys(host: EventTarget) {
   const guard = (event: Event) => {
+    // The panel’s own shortcut has to work while typing too.
+    if (isToggleShortcut(event)) return;
     if (isTypingIn(event.composedPath(), host)) event.stopImmediatePropagation();
   };
   for (const type of EVENTS) window.addEventListener(type, guard, true);

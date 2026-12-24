@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { createRoot } from 'react-dom/client';
 import { toShadowCss } from '../shadow-css';
-import type { PanelRequest } from '../panel-messages';
+import type { PanelReply, PanelRequest } from '../panel-messages';
 import css from '../styles.css?inline';
 import { connectTheme } from '../theme-storage';
 import { followFullscreen } from './fullscreen';
@@ -10,12 +10,22 @@ import { Panel } from './Panel';
 
 const TAG = 'couch-panel';
 const CLOSE = 'couch-close';
+const SHOW = 'couch-show';
 
 /** Lets the service worker bring the panel back after a new page. */
-const remember = (open: boolean) => {
-  const message: PanelRequest = { type: 'panel', open };
+const remember = (open: boolean, hidden = false) => {
+  const message: PanelRequest = { type: 'panel', open, hidden };
   void chrome.runtime.sendMessage(message).catch(() => {});
 };
+
+async function wasHidden() {
+  const message: PanelRequest = { type: 'panel-state' };
+  try {
+    return !!(await chrome.runtime.sendMessage(message) as PanelReply).hidden;
+  } catch {
+    return false;
+  }
+}
 
 /** Everything lives inside one element, so it can move into a fullscreen player. */
 async function open() {
@@ -36,7 +46,6 @@ async function open() {
   }
   const unguard = guardKeys(host);
   const unfollow = followFullscreen(host);
-  remember(true);
 
   let closed = false;
   let cleanUp = () => {};
@@ -50,6 +59,7 @@ async function open() {
   };
   host.addEventListener(CLOSE, close);
 
+  const startHidden = await wasHidden();
   const theme = await connectTheme(host);
   if (closed) return theme.stop();
   const root = createRoot(mount);
@@ -57,12 +67,22 @@ async function open() {
     theme.stop();
     root.unmount();
   };
-  root.render(<Panel host={host} storage={theme.storage} onClose={close} />);
+  const onHidden = (hidden: boolean) => {
+    // Read by the next run of this script.
+    host.toggleAttribute('data-hidden', hidden);
+    remember(true, hidden);
+  };
+  root.render(
+    <Panel host={host} storage={theme.storage} events={host} startHidden={startHidden} onHidden={onHidden} />,
+  );
 }
 
-// Running the script again closes the panel. The event reaches the run that opened it.
+// Running the script again shows a hidden panel or closes an open one.
+// The event reaches the run that opened it.
 const existing = document.querySelector(TAG);
-if (existing) {
+if (existing?.hasAttribute('data-hidden')) {
+  existing.dispatchEvent(new Event(SHOW));
+} else if (existing) {
   existing.dispatchEvent(new Event(CLOSE));
   existing.remove();
 } else {

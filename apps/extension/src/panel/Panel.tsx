@@ -1,12 +1,15 @@
 import { Button, cn, ThemeToggle, type ThemeStorage, type ThemeTarget } from '@couch/ui';
 import { PanelLeft, PanelRight, PictureInPicture2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Bubble } from './Bubble';
 import { DOCKS, useDock, type Dock } from './dock';
 import { startDrag, type Drag } from './drag';
 import { PanelRoom } from './PanelRoom';
 import { ResizeGrip } from './ResizeGrip';
+import { isToggleShortcut } from './shortcut';
 import { ShrinkPage } from './ShrinkPage';
 import { HANDLES, fit, place } from './size';
+import { NONE_UNREAD } from './unread';
 import { useSize } from './useSize';
 
 const PLACES: Record<Dock, { label: string; icon: typeof X; className: string }> = {
@@ -18,14 +21,37 @@ const PLACES: Record<Dock, { label: string; icon: typeof X; className: string }>
 interface PanelProps {
   host: ThemeTarget;
   storage: ThemeStorage;
-  onClose: () => void;
+  /** Where the popup asks a hidden panel to show. */
+  events: EventTarget;
+  startHidden: boolean;
+  onHidden: (hidden: boolean) => void;
 }
 
 /** The panel’s frame. */
-export function Panel({ host, storage, onClose }: PanelProps) {
+export function Panel({ host, storage, events, startHidden, onHidden }: PanelProps) {
   const [savedDock, choose] = useDock();
   const { size, screen, preview, save } = useSize();
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [hidden, setHidden] = useState(startHidden);
+  const [unread, setUnread] = useState(NONE_UNREAD);
+
+  useEffect(() => onHidden(hidden), [hidden]);
+
+  useEffect(() => {
+    const toggle = (event: Event) => {
+      if (!isToggleShortcut(event) || (event as KeyboardEvent).repeat) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setHidden((current) => !current);
+    };
+    const show = () => setHidden(false);
+    window.addEventListener('keydown', toggle, true);
+    events.addEventListener('couch-show', show);
+    return () => {
+      window.removeEventListener('keydown', toggle, true);
+      events.removeEventListener('couch-show', show);
+    };
+  }, [events]);
   // Waits for the saved place and size, so the panel doesn't jump.
   if (!savedDock || !size) return null;
   // Nothing is saved until the panel is dropped.
@@ -44,7 +70,11 @@ export function Panel({ host, storage, onClose }: PanelProps) {
     <>
       <aside
         aria-label="Couch panel"
-        className={cn('glass fixed isolate flex max-w-[100vw] flex-col overflow-hidden shadow-2xl', PLACES[dock].className)}
+        // Invisible, not removed, so the chat stays connected and scrolled.
+        className={cn(
+          'glass fixed isolate flex max-w-[100vw] flex-col overflow-hidden shadow-2xl',
+          PLACES[dock].className, hidden && 'invisible',
+        )}
         // A docked side stretches between two edges, so only the other side is set.
         style={{
           left: at?.x,
@@ -72,11 +102,11 @@ export function Panel({ host, storage, onClose }: PanelProps) {
             );
           })}
           <ThemeToggle target={host} storage={storage} className="size-8" />
-          <Button variant="ghost" size="icon" className="size-8" aria-label="Close panel" title="Close panel" onClick={onClose}>
+          <Button variant="ghost" size="icon" className="size-8" aria-label="Hide panel" title="Hide panel (Alt+Shift+C)" onClick={() => setHidden(true)}>
             <X aria-hidden="true" />
           </Button>
         </header>
-        <PanelRoom wide={shown.width > 560} />
+        <PanelRoom wide={shown.width > 560} hidden={hidden} onUnread={setUnread} />
         {/* Last, so it isn't the first thing the keyboard reaches. */}
         {(dock === 'float' ? HANDLES : [undefined]).map((handle) => (
           <ResizeGrip
@@ -85,7 +115,8 @@ export function Panel({ host, storage, onClose }: PanelProps) {
           />
         ))}
       </aside>
-      {dock !== 'float' && <ShrinkPage side={dock} space={shown.width} />}
+      {!hidden && dock !== 'float' && <ShrinkPage side={dock} space={shown.width} />}
+      {hidden && <Bubble unread={unread} onClick={() => setHidden(false)} />}
       {drag?.snap && (
         <div
           aria-hidden="true"

@@ -5,11 +5,14 @@ export type PanelRequest =
   | { type: 'room'; action: 'create'; username: string }
   | { type: 'room'; action: 'join'; username: string; code: string }
   | { type: 'room'; action: 'leave' }
-  | { type: 'panel'; open: boolean }
+  | { type: 'panel'; open: boolean; hidden?: boolean }
+  /** Was this tab’s panel hidden before the page changed? */
+  | { type: 'panel-state' }
   | { type: 'send'; message: OutgoingMessage };
 
 export interface PanelReply {
   error?: string;
+  hidden?: boolean;
 }
 
 /** Session storage key: this tab has the panel open. */
