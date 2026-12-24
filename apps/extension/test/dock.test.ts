@@ -3,7 +3,9 @@ import { parseDock } from '../src/panel/dock';
 
 describe('dock', () => {
   it('uses the right side unless a known place is saved', () => {
-    expect(parseDock('bottom')).toBe('bottom');
+    expect(parseDock('left')).toBe('left');
+    // Saved by an earlier build that could dock at the bottom.
+    expect(parseDock('bottom')).toBe('right');
     expect(parseDock(undefined)).toBe('right');
     expect(parseDock('top')).toBe('right');
   });

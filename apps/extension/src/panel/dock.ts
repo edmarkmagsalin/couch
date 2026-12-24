@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export const DOCKS = ['left', 'bottom', 'right', 'float'] as const;
+export const DOCKS = ['left', 'right', 'float'] as const;
 export type Dock = (typeof DOCKS)[number];
 
 const KEY = 'couch-dock';

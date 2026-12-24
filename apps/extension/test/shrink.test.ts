@@ -25,12 +25,6 @@ describe('page shrinking', () => {
     });
   });
 
-  it('leaves the width alone when docked at the bottom', () => {
-    const style = fakeStyle();
-    shrink(style, 'bottom', 320);
-    expect(Object.fromEntries(style.values)).toEqual({ 'margin-bottom': ['320px', 'important'] });
-  });
-
   it('puts the page’s own styles back', () => {
     const style = fakeStyle({ width: ['100%', ''] });
     shrink(style, 'left', 340)();

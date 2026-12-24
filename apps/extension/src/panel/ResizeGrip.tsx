@@ -1,13 +1,19 @@
 import { cn } from '@couch/ui';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Dock } from './dock';
-import { resize, type PanelSize, type Screen } from './size';
+import { resize, type Corner, type PanelSize, type Screen } from './size';
 
-const GRIPS: Record<Dock, string> = {
-  left: 'inset-y-0 right-0 w-2 cursor-ew-resize',
-  right: 'inset-y-0 left-0 w-2 cursor-ew-resize',
-  bottom: 'inset-x-0 top-0 h-2 cursor-ns-resize',
-  float: 'right-0 bottom-0 size-6 cursor-nwse-resize bg-[linear-gradient(135deg,transparent_55%,var(--muted-foreground)_55%)]',
+const EDGES = {
+  left: { label: 'Resize panel', className: 'inset-y-0 right-0 w-2 cursor-ew-resize hover:bg-primary/40' },
+  right: { label: 'Resize panel', className: 'inset-y-0 left-0 w-2 cursor-ew-resize hover:bg-primary/40' },
+};
+
+// Each mark follows the panel’s rounded corner.
+const CORNER_GRIPS: Record<Corner, { label: string; className: string }> = {
+  nw: { label: 'Resize from top left', className: 'top-0 left-0 cursor-nwse-resize rounded-tl-2xl border-t-3 border-l-3' },
+  ne: { label: 'Resize from top right', className: 'top-0 right-0 cursor-nesw-resize rounded-tr-2xl border-t-3 border-r-3' },
+  sw: { label: 'Resize from bottom left', className: 'bottom-0 left-0 cursor-nesw-resize rounded-bl-2xl border-b-3 border-l-3' },
+  se: { label: 'Resize from bottom right', className: 'right-0 bottom-0 cursor-nwse-resize rounded-br-2xl border-r-3 border-b-3' },
 };
 
 const ARROWS: Record<string, [number, number]> = {
@@ -18,6 +24,8 @@ const STEP = 20;
 
 interface ResizeGripProps {
   dock: Dock;
+  /** Which corner of the floating panel. Docked panels have one edge. */
+  corner?: Corner;
   size: PanelSize;
   screen: Screen;
   onPreview: (size: PanelSize) => void;
@@ -25,22 +33,24 @@ interface ResizeGripProps {
 }
 
 /** Drag, or focus it and use the arrow keys. */
-export function ResizeGrip({ dock, size, screen, onPreview, onSave }: ResizeGripProps) {
+export function ResizeGrip({ dock, corner = 'se', size, screen, onPreview, onSave }: ResizeGripProps) {
+  const grip = dock === 'float' ? CORNER_GRIPS[corner] : EDGES[dock];
+
   function start(event: PointerEvent<HTMLButtonElement>) {
     if (event.button) return;
     // Stops the page's text from being selected while dragging.
     event.preventDefault();
-    const grip = event.currentTarget;
+    const target = event.currentTarget;
     const { clientX, clientY } = event;
     let next = size;
-    grip.setPointerCapture(event.pointerId);
-    grip.onpointermove = (move) => {
-      next = resize(size, dock, screen, move.clientX - clientX, move.clientY - clientY);
+    target.setPointerCapture(event.pointerId);
+    target.onpointermove = (move) => {
+      next = resize(size, dock, screen, move.clientX - clientX, move.clientY - clientY, corner);
       onPreview(next);
     };
     // Runs after release, cancel, or the browser taking the pointer away.
-    grip.onlostpointercapture = () => {
-      grip.onpointermove = grip.onlostpointercapture = null;
+    target.onlostpointercapture = () => {
+      target.onpointermove = target.onlostpointercapture = null;
       if (next !== size) onSave(next);
     };
   }
@@ -49,13 +59,17 @@ export function ResizeGrip({ dock, size, screen, onPreview, onSave }: ResizeGrip
     const arrow = ARROWS[event.key];
     if (!arrow) return;
     event.preventDefault();
-    onSave(resize(size, dock, screen, arrow[0] * STEP, arrow[1] * STEP));
+    onSave(resize(size, dock, screen, arrow[0] * STEP, arrow[1] * STEP, corner));
   }
 
   return (
     <button
-      type="button" aria-label="Resize panel" title="Drag or use arrow keys to resize"
-      className={cn('absolute z-10 touch-none opacity-60 hover:bg-primary/40 focus-visible:bg-primary/40', GRIPS[dock])}
+      type="button" aria-label={grip.label} title={`${grip.label}: drag or use arrow keys`}
+      className={cn(
+        'absolute z-10 touch-none border-muted-foreground/60 hover:border-primary focus-visible:border-primary',
+        dock === 'float' && 'size-4',
+        grip.className,
+      )}
       onPointerDown={start} onKeyDown={press}
     />
   );

@@ -3,7 +3,6 @@ import type { Dock } from './dock';
 /** Docked and floating sizes are kept apart, so resizing one leaves the other. */
 export interface PanelSize {
   width: number;
-  height: number;
   floatWidth: number;
   floatHeight: number;
   /** Top left of the floating panel. `null` until it is first moved or resized. */
@@ -15,14 +14,18 @@ export interface Point {
   y: number;
 }
 
-export type Snap = 'left' | 'right' | 'bottom';
+export type Snap = 'left' | 'right';
+
+/** Named by compass direction: `nw` is top left. */
+export const CORNERS = ['nw', 'ne', 'sw', 'se'] as const;
+export type Corner = (typeof CORNERS)[number];
 
 export interface Screen {
   width: number;
   height: number;
 }
 
-export const DEFAULT_SIZE: PanelSize = { width: 340, height: 320, floatWidth: 340, floatHeight: 560, position: null };
+export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeight: 560, position: null };
 
 const MIN = 280;
 const FLOAT_MIN_HEIGHT = 320;
@@ -43,8 +46,7 @@ export function parseSize(value: unknown): PanelSize {
     return typeof number === 'number' && Number.isFinite(number) ? number : DEFAULT_SIZE[key];
   };
   return {
-    width: read('width'), height: read('height'),
-    floatWidth: read('floatWidth'), floatHeight: read('floatHeight'),
+    width: read('width'), floatWidth: read('floatWidth'), floatHeight: read('floatHeight'),
     position: Number.isFinite(point?.x) && Number.isFinite(point?.y) ? { x: point!.x!, y: point!.y! } : null,
   };
 }
@@ -57,7 +59,6 @@ export function fit(size: PanelSize, dock: Dock, screen: Screen): Screen {
       height: clamp(size.floatHeight, FLOAT_MIN_HEIGHT, screen.height - FLOAT_GAP),
     };
   }
-  if (dock === 'bottom') return { width: screen.width, height: clamp(size.height, MIN, screen.height * 0.8) };
   return { width: clamp(size.width, MIN, screen.width * 0.8), height: screen.height };
 }
 
@@ -70,23 +71,35 @@ export function place({ position }: PanelSize, shown: Screen, screen: Screen): P
   return { x: clamp(x, 0, screen.width - shown.width), y: clamp(y, 0, screen.height - shown.height) };
 }
 
-export function snapAt({ x, y }: Point, screen: Screen): Snap | null {
+export function snapAt({ x }: Point, screen: Screen): Snap | null {
   if (x < SNAP) return 'left';
-  if (screen.width - x < SNAP) return 'right';
-  return screen.height - y < SNAP ? 'bottom' : null;
+  return screen.width - x < SNAP ? 'right' : null;
 }
 
-/** The size after the grip moved by `dx` and `dy` pixels. */
-export function resize(size: PanelSize, dock: Dock, screen: Screen, dx: number, dy: number): PanelSize {
+/** The size after the grip moved by `dx` and `dy` pixels. `corner` is for the floating panel. */
+export function resize(
+  size: PanelSize, dock: Dock, screen: Screen, dx: number, dy: number, corner: Corner = 'se',
+): PanelSize {
   const shown = fit(size, dock, screen);
-  const next = dock === 'float'
-    // The top left corner stays put while the bottom right one moves.
-    ? { ...size, floatWidth: shown.width + dx, floatHeight: shown.height + dy, position: place(size, shown, screen) }
-    : dock === 'bottom'
-      ? { ...size, height: shown.height - dy }
-      : { ...size, width: dock === 'left' ? shown.width + dx : shown.width - dx };
-  const limited = fit(next, dock, screen);
-  if (dock === 'float') return { ...next, floatWidth: limited.width, floatHeight: limited.height };
-  if (dock === 'bottom') return { ...next, height: limited.height };
-  return { ...next, width: limited.width };
+  if (dock !== 'float') {
+    const width = shown.width + (dock === 'left' ? dx : -dx);
+    return { ...size, width: fit({ ...size, width }, dock, screen).width };
+  }
+  const at = place(size, shown, screen);
+  const west = corner.endsWith('w');
+  const north = corner.startsWith('n');
+  // The opposite corner stays put, so the panel only grows as far as the screen edge.
+  const right = at.x + shown.width;
+  const bottom = at.y + shown.height;
+  const wanted = fit({
+    ...size,
+    floatWidth: Math.min(shown.width + (west ? -dx : dx), west ? right : screen.width - at.x),
+    floatHeight: Math.min(shown.height + (north ? -dy : dy), north ? bottom : screen.height - at.y),
+  }, dock, screen);
+  return {
+    ...size,
+    floatWidth: wanted.width,
+    floatHeight: wanted.height,
+    position: { x: west ? right - wanted.width : at.x, y: north ? bottom - wanted.height : at.y },
+  };
 }
