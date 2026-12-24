@@ -265,6 +265,9 @@ importers:
 
   apps/extension:
     dependencies:
+      '@couch/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@couch/ui':
         specifier: workspace:*
         version: link:../../packages/ui
