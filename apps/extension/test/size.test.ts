@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SIZE, fit, parseSize, place, resize, snapAt } from '../src/panel/size';
+import { anchorAt, anchorStyle, DEFAULT_SIZE, fit, parseSize, place, resize, snapAt } from '../src/panel/size';
 
 const screen = { width: 1200, height: 800 };
 
@@ -69,5 +69,20 @@ describe('panel size', () => {
 
   it('stops at the minimum', () => {
     expect(resize(DEFAULT_SIZE, 'right', screen, 500, 0).width).toBe(280);
+  });
+});
+
+describe('bubble position', () => {
+  const box = { width: 150, height: 40 };
+
+  it('is saved from the nearest edges', () => {
+    expect(anchorAt({ x: 20, y: 30 }, box, screen)).toEqual({ x: 20, y: 30, fromRight: false, fromBottom: false });
+    expect(anchorAt({ x: 1000, y: 700 }, box, screen)).toEqual({ x: 50, y: 60, fromRight: true, fromBottom: true });
+  });
+
+  it('stays on screen', () => {
+    expect(anchorAt({ x: 5000, y: -20 }, box, screen)).toEqual({ x: 0, y: 0, fromRight: true, fromBottom: false });
+    const saved = { x: 900, y: 10, fromRight: true, fromBottom: false };
+    expect(anchorStyle(saved, { width: 400, height: 600 })).toEqual({ left: 'auto', right: 352, top: 10, bottom: 'auto' });
   });
 });

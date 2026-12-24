@@ -116,7 +116,12 @@ export function Panel({ host, storage, events, startHidden, onHidden }: PanelPro
         ))}
       </aside>
       {!hidden && dock !== 'float' && <ShrinkPage side={dock} space={shown.width} />}
-      {hidden && <Bubble unread={unread} onClick={() => setHidden(false)} />}
+      {hidden && (
+        <Bubble
+          unread={unread} anchor={size.bubble} screen={screen}
+          onMove={(bubble) => save({ ...size, bubble })} onClick={() => setHidden(false)}
+        />
+      )}
       {drag?.snap && (
         <div
           aria-hidden="true"

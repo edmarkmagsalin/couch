@@ -21,7 +21,12 @@ export function Messages({ messages, username, onReply, onSync, className }: Mes
   }, [lastId]);
 
   return (
-    <div ref={log} className={cn('flex h-80 flex-col gap-2 overflow-y-auto', className)}>
+    <div ref={log} className={cn(
+        'flex h-80 flex-col gap-2 overflow-y-auto',
+        // A thin see-through scrollbar, on no track.
+        '[scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--muted-foreground)_40%,transparent)_transparent]',
+        className,
+      )}>
       {messages.map((message) => {
         if (message.sender === 'System') {
           const target = message.positionCheck?.syncTarget;
