@@ -1,6 +1,6 @@
 import type { Membership } from '@couch/core';
 import { Button, cn, Lobby } from '@couch/ui';
-import { Copy, LogOut, QrCode } from 'lucide-react';
+import { Copy, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { readName, readRoom } from '../room-store';
@@ -83,7 +83,7 @@ export function PanelRoom({ wide }: { wide: boolean }) {
   const live = status?.code === room.code ? status : null;
   const names = live?.online.map((user) => (user === live.host ? `${user} (host)` : user)).join(', ');
 
-  // No button until there is a web address to open.
+  // `null` until there is a web address to open.
   const link = remoteLink(import.meta.env.VITE_WEB_URL, room.username, room.code);
 
   return (
@@ -101,25 +101,23 @@ export function PanelRoom({ wide }: { wide: boolean }) {
         >
           <Copy aria-hidden="true" />
         </Button>
-        {link && (
-          <Button
-            variant="glass" size="icon" aria-label="Show QR code" title="Show QR code"
-            aria-expanded={qr} onClick={() => setQr(!qr)}
-          >
-            <QrCode aria-hidden="true" />
-          </Button>
-        )}
         <Button
           variant="glass" size="icon" aria-label="Leave room" title="Leave room" disabled={busy}
           onClick={() => void ask({ type: 'room', action: 'leave' })}
         >
           <LogOut aria-hidden="true" />
         </Button>
-        {qr && link && <RoomQr link={link} username={room.username} />}
+        {qr && link && <RoomQr link={link} username={room.username} onClose={() => setQr(false)} />}
       </div>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <output className="px-3 pt-2 text-sm text-muted-foreground">{error || note}</output>
-        <PanelChat key={room.code} room={room} />
+        <PanelChat
+          key={room.code} room={room}
+          onRemote={() => {
+            setQr(!!link);
+            setNote(link ? '' : 'Remote isn’t set up yet.');
+          }}
+        />
       </div>
     </div>
   );

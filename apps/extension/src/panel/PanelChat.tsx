@@ -11,7 +11,7 @@ async function send(message: OutgoingMessage) {
 }
 
 /** The service worker holds the connection; this only shows what it sends. */
-export function PanelChat({ room }: { room: Membership }) {
+export function PanelChat({ room, onRemote }: { room: Membership; onRemote: () => void }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [typing, setTyping] = useState<string[]>([]);
   const link = useRef<chrome.runtime.Port | null>(null);
@@ -67,7 +67,9 @@ export function PanelChat({ room }: { room: Membership }) {
   return (
     <ChatView
       className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
-      username={room.username} messages={messages} onSend={send}
+      username={room.username} messages={messages}
+      // Hidden command from v1.18: it shows the QR code and is never sent.
+      onSend={async (message) => (message.text.trim() === '/remote' ? onRemote() : send(message))}
       typing={typing} setTyping={(isTyping) => signal({ type: 'typing', isTyping })}
     />
   );
