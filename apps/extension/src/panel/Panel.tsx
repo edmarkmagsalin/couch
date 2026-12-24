@@ -6,7 +6,7 @@ import { startDrag, type Drag } from './drag';
 import { PanelRoom } from './PanelRoom';
 import { ResizeGrip } from './ResizeGrip';
 import { ShrinkPage } from './ShrinkPage';
-import { CORNERS, fit, place } from './size';
+import { HANDLES, fit, place } from './size';
 import { useSize } from './useSize';
 
 const PLACES: Record<Dock, { label: string; icon: typeof X; className: string }> = {
@@ -55,7 +55,7 @@ export function Panel({ host, storage, onClose }: PanelProps) {
       >
         <div aria-hidden="true" className="backdrop-glow" />
         <header
-          // More room when floating, so the corner grips clear the buttons.
+          // More room when floating, so the corner handles clear the buttons.
           className={cn('flex cursor-move touch-none items-center gap-1 border-b p-2 select-none', dock === 'float' && 'p-3')}
           onPointerDown={(event) => startDrag(event, { dock: savedDock, size, screen, onMove: setDrag, onEnd: drop })}
         >
@@ -78,9 +78,9 @@ export function Panel({ host, storage, onClose }: PanelProps) {
         </header>
         <PanelRoom wide={shown.width > 560} />
         {/* Last, so it isn't the first thing the keyboard reaches. */}
-        {(dock === 'float' ? CORNERS : [undefined]).map((corner) => (
+        {(dock === 'float' ? HANDLES : [undefined]).map((handle) => (
           <ResizeGrip
-            key={corner ?? 'edge'} corner={corner}
+            key={handle ?? 'edge'} handle={handle}
             dock={dock} size={size} screen={screen} onPreview={preview} onSave={save}
           />
         ))}

@@ -1,19 +1,22 @@
 import { cn } from '@couch/ui';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { Dock } from './dock';
-import { resize, type Corner, type PanelSize, type Screen } from './size';
+import { resize, type Handle, type PanelSize, type Screen } from './size';
 
 const EDGES = {
-  left: { label: 'Resize panel', className: 'inset-y-0 right-0 w-2 cursor-ew-resize hover:bg-primary/40' },
-  right: { label: 'Resize panel', className: 'inset-y-0 left-0 w-2 cursor-ew-resize hover:bg-primary/40' },
+  left: { label: 'Resize panel', className: 'inset-y-0 right-0 w-2 cursor-ew-resize' },
+  right: { label: 'Resize panel', className: 'inset-y-0 left-0 w-2 cursor-ew-resize' },
 };
 
-// Each mark follows the panel’s rounded corner.
-const CORNER_GRIPS: Record<Corner, { label: string; className: string }> = {
-  nw: { label: 'Resize from top left', className: 'top-0 left-0 cursor-nwse-resize rounded-tl-2xl border-t-3 border-l-3' },
-  ne: { label: 'Resize from top right', className: 'top-0 right-0 cursor-nesw-resize rounded-tr-2xl border-t-3 border-r-3' },
-  sw: { label: 'Resize from bottom left', className: 'bottom-0 left-0 cursor-nesw-resize rounded-bl-2xl border-b-3 border-l-3' },
-  se: { label: 'Resize from bottom right', className: 'right-0 bottom-0 cursor-nwse-resize rounded-br-2xl border-r-3 border-b-3' },
+const FLOATING: Record<Handle, { label: string; className: string }> = {
+  n: { label: 'Resize from top', className: 'inset-x-0 top-0 h-2 cursor-ns-resize' },
+  e: { label: 'Resize from right', className: 'inset-y-0 right-0 w-2 cursor-ew-resize' },
+  s: { label: 'Resize from bottom', className: 'inset-x-0 bottom-0 h-2 cursor-ns-resize' },
+  w: { label: 'Resize from left', className: 'inset-y-0 left-0 w-2 cursor-ew-resize' },
+  nw: { label: 'Resize from top left', className: 'top-0 left-0 size-4 cursor-nwse-resize' },
+  ne: { label: 'Resize from top right', className: 'top-0 right-0 size-4 cursor-nesw-resize' },
+  sw: { label: 'Resize from bottom left', className: 'bottom-0 left-0 size-4 cursor-nesw-resize' },
+  se: { label: 'Resize from bottom right', className: 'right-0 bottom-0 size-4 cursor-nwse-resize' },
 };
 
 const ARROWS: Record<string, [number, number]> = {
@@ -24,8 +27,8 @@ const STEP = 20;
 
 interface ResizeGripProps {
   dock: Dock;
-  /** Which corner of the floating panel. Docked panels have one edge. */
-  corner?: Corner;
+  /** Which side or corner of the floating panel. Docked panels have one edge. */
+  handle?: Handle;
   size: PanelSize;
   screen: Screen;
   onPreview: (size: PanelSize) => void;
@@ -33,8 +36,8 @@ interface ResizeGripProps {
 }
 
 /** Drag, or focus it and use the arrow keys. */
-export function ResizeGrip({ dock, corner = 'se', size, screen, onPreview, onSave }: ResizeGripProps) {
-  const grip = dock === 'float' ? CORNER_GRIPS[corner] : EDGES[dock];
+export function ResizeGrip({ dock, handle = 'se', size, screen, onPreview, onSave }: ResizeGripProps) {
+  const grip = dock === 'float' ? FLOATING[handle] : EDGES[dock];
 
   function start(event: PointerEvent<HTMLButtonElement>) {
     if (event.button) return;
@@ -45,7 +48,7 @@ export function ResizeGrip({ dock, corner = 'se', size, screen, onPreview, onSav
     let next = size;
     target.setPointerCapture(event.pointerId);
     target.onpointermove = (move) => {
-      next = resize(size, dock, screen, move.clientX - clientX, move.clientY - clientY, corner);
+      next = resize(size, dock, screen, move.clientX - clientX, move.clientY - clientY, handle);
       onPreview(next);
     };
     // Runs after release, cancel, or the browser taking the pointer away.
@@ -59,17 +62,16 @@ export function ResizeGrip({ dock, corner = 'se', size, screen, onPreview, onSav
     const arrow = ARROWS[event.key];
     if (!arrow) return;
     event.preventDefault();
-    onSave(resize(size, dock, screen, arrow[0] * STEP, arrow[1] * STEP, corner));
+    onSave(resize(size, dock, screen, arrow[0] * STEP, arrow[1] * STEP, handle));
   }
 
   return (
     <button
       type="button" aria-label={grip.label} title={`${grip.label}: drag or use arrow keys`}
-      className={cn(
-        'absolute z-10 touch-none border-muted-foreground/60 hover:border-primary focus-visible:border-primary',
-        dock === 'float' && 'size-4',
-        grip.className,
-      )}
+      // The sides already cover every direction by keyboard, so corners are skipped.
+      tabIndex={dock === 'float' && handle.length === 2 ? -1 : 0}
+      // Only the cursor shows it, except for keyboard users.
+      className={cn('absolute z-10 touch-none focus-visible:bg-primary/40', grip.className)}
       onPointerDown={start} onKeyDown={press}
     />
   );

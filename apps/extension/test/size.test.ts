@@ -37,6 +37,14 @@ describe('panel size', () => {
     expect(pull('sw', -10, 20)).toEqual([{ x: 390, y: 100 }, 350, 580]);
   });
 
+  it('changes one direction from a side', () => {
+    const middle = { ...DEFAULT_SIZE, position: { x: 400, y: 100 } };
+    expect(resize(middle, 'float', screen, -10, -20, 'n'))
+      .toMatchObject({ position: { x: 400, y: 80 }, floatWidth: 340, floatHeight: 580 });
+    expect(resize(middle, 'float', screen, -10, -20, 'w'))
+      .toMatchObject({ position: { x: 390, y: 100 }, floatWidth: 350, floatHeight: 560 });
+  });
+
   it('stops at the screen edge without moving the opposite corner', () => {
     const next = resize({ ...DEFAULT_SIZE, position: { x: 400, y: 100 } }, 'float', screen, -900, -900, 'nw');
     expect(next).toMatchObject({ position: { x: 0, y: 0 }, floatWidth: 740, floatHeight: 660 });

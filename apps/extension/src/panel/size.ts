@@ -16,9 +16,9 @@ export interface Point {
 
 export type Snap = 'left' | 'right';
 
-/** Named by compass direction: `nw` is top left. */
-export const CORNERS = ['nw', 'ne', 'sw', 'se'] as const;
-export type Corner = (typeof CORNERS)[number];
+/** Sides, then corners so they sit on top. Named by compass direction: `nw` is top left. */
+export const HANDLES = ['n', 'e', 's', 'w', 'nw', 'ne', 'sw', 'se'] as const;
+export type Handle = (typeof HANDLES)[number];
 
 export interface Screen {
   width: number;
@@ -76,9 +76,9 @@ export function snapAt({ x }: Point, screen: Screen): Snap | null {
   return screen.width - x < SNAP ? 'right' : null;
 }
 
-/** The size after the grip moved by `dx` and `dy` pixels. `corner` is for the floating panel. */
+/** The size after the grip moved by `dx` and `dy` pixels. `handle` is for the floating panel. */
 export function resize(
-  size: PanelSize, dock: Dock, screen: Screen, dx: number, dy: number, corner: Corner = 'se',
+  size: PanelSize, dock: Dock, screen: Screen, dx: number, dy: number, handle: Handle = 'se',
 ): PanelSize {
   const shown = fit(size, dock, screen);
   if (dock !== 'float') {
@@ -86,15 +86,18 @@ export function resize(
     return { ...size, width: fit({ ...size, width }, dock, screen).width };
   }
   const at = place(size, shown, screen);
-  const west = corner.endsWith('w');
-  const north = corner.startsWith('n');
-  // The opposite corner stays put, so the panel only grows as far as the screen edge.
+  const west = handle.includes('w');
+  const north = handle.includes('n');
+  // A side handle changes one direction only.
+  const wider = west ? -dx : handle.includes('e') ? dx : 0;
+  const taller = north ? -dy : handle.includes('s') ? dy : 0;
+  // The opposite side stays put, so the panel only grows as far as the screen edge.
   const right = at.x + shown.width;
   const bottom = at.y + shown.height;
   const wanted = fit({
     ...size,
-    floatWidth: Math.min(shown.width + (west ? -dx : dx), west ? right : screen.width - at.x),
-    floatHeight: Math.min(shown.height + (north ? -dy : dy), north ? bottom : screen.height - at.y),
+    floatWidth: Math.min(shown.width + wider, west ? right : screen.width - at.x),
+    floatHeight: Math.min(shown.height + taller, north ? bottom : screen.height - at.y),
   }, dock, screen);
   return {
     ...size,
