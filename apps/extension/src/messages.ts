@@ -30,4 +30,6 @@ export type ToTab =
   | { type: 'apply'; state: VideoState }
   | { type: 'ask'; id: number }
   | { type: 'set-volume'; volume: number }
+  /** Report `ready` again. */
+  | { type: 'hello' }
   | { type: 'stop' };

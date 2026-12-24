@@ -21,7 +21,7 @@ const PLACES: Record<Dock, { label: string; icon: typeof X; className: string }>
 interface PanelProps {
   host: ThemeTarget;
   storage: ThemeStorage;
-  /** Where the popup asks a hidden panel to show. */
+  /** Where the toolbar icon asks a hidden panel to show. */
   events: EventTarget;
   startHidden: boolean;
   onHidden: (hidden: boolean) => void;

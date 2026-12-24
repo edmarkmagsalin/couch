@@ -43,6 +43,7 @@ function start() {
     port.onMessage.addListener((message: ToTab) => {
       if (message.type === 'stop') stop();
       else if (message.type === 'apply') video.apply(message.state);
+      else if (message.type === 'hello') post({ type: 'ready', state: video.getState() });
       else if (message.type === 'set-volume') video.setVolume(message.volume);
       else post({ type: 'report', id: message.id, state: video.getState(), volume: video.getVolume() });
     });

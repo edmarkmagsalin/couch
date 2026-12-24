@@ -1,7 +1,7 @@
 import { createRoom, joinRoom, leaveRoom, sendMessage, type OutgoingMessage } from '@couch/core';
 import { CHAT_PORT, type ChatFeed, type ChatSignal } from './chat-feed';
 import { getClient } from './client';
-import { TAB_KEY } from './messages';
+import { TAB_KEY, type SyncedTab } from './messages';
 import { panelKey, type PanelReply, type PanelRequest } from './panel-messages';
 import { clearRoom, readRoom, saveRoom } from './room-store';
 
@@ -10,7 +10,9 @@ async function changeRoom(request: Extract<PanelRequest, { type: 'room' }>) {
   if (request.action === 'leave') {
     const room = await readRoom();
     if (room) await leaveRoom(getClient(), room);
-    await chrome.storage.session.remove(TAB_KEY);
+    // The tab stays chosen, so its video sets or joins the next room.
+    const tab = (await chrome.storage.session.get(TAB_KEY))[TAB_KEY] as SyncedTab | undefined;
+    if (tab) await chrome.storage.session.set({ [TAB_KEY]: { ...tab, publish: true } });
     return clearRoom();
   }
   const options = { username: request.username, clientType: 'extension' as const };

@@ -11,7 +11,7 @@ import { remoteLink } from './remote-link';
 import { RoomQr } from './RoomQr';
 import type { Unread } from './unread';
 
-/** The lobby, or the room this browser is in. Follows changes made in the popup too. */
+/** The lobby, or the room this browser is in. Follows changes made in other tabs too. */
 export function PanelRoom({ wide, hidden, onUnread }: {
   wide: boolean;
   hidden: boolean;

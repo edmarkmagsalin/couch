@@ -1,6 +1,6 @@
 import {
   checkPositions, connectPresence, connectRequests, connectTyping, currentPosition, fetchHistory, fetchJoinState, fetchPlayback,
-  formatTimestamp,  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
+  formatTimestamp, joinRoom,  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
   REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback, syncToFurthestBehind,
   type Membership, type Participant, type PlaybackState, type PositionSource, type Requests,
 } from '@couch/core';
@@ -8,7 +8,9 @@ import { createChatFeed } from './chat-feed';
 import { getClient } from './client';
 import { createConnector } from './connector';
 import { PORT_NAME, TAB_KEY, type FromTab, type SyncedTab, type VideoState } from './messages';
-import { readRoom } from './room-store';
+import { clearRoom, readRoom, saveRoom } from './room-store';
+import { createToggle } from './toggle';
+import { panelKey } from './panel-messages';
 import { writeStatus, type Status } from './status';
 import { servePanel } from './panel-host';
 import { createTabPlayer } from './tab-player';
@@ -80,6 +82,12 @@ const chat = createChatFeed(
 const readTab = async () =>
   (await chrome.storage.session.get(TAB_KEY))[TAB_KEY] as SyncedTab | undefined;
 
+/** A tab chosen before there was a room reports again, so its video can set or join it. */
+async function resync() {
+  if ((await readTab())?.publish) port?.postMessage({ type: 'hello' });
+  else await tabSync.apply();
+}
+
 const connect = createConnector(async (next: Membership) => {
   live = null;
   channel = null;
@@ -104,7 +112,7 @@ const connect = createConnector(async (next: Membership) => {
       void chat.load();
       update({ problem: '' });
       // Catches up after a reconnect.
-      if (live && port) void tabSync.apply();
+      if (live && port) void resync();
     },
     onError: fail,
   });
@@ -119,7 +127,7 @@ const connect = createConnector(async (next: Membership) => {
   });
   live = next;
   channel = open.channel;
-  if (port) void tabSync.apply();
+  if (port) void resync();
 
   const typist = connectTyping(open.channel, next, (names) => chat.setTyping(next.code, names), fail);
   chat.connectTyper(typist.setTyping);
@@ -242,10 +250,56 @@ servePanel(chat, {
   },
   timeMessage: async () => {
     const state = await tabPlayer.getState();
-    if (!state) throw new Error('Sync a tab with a video first.');
+    if (!state) throw new Error('No video found on this page.');
     return `I’m at ${formatTimestamp(state.timestamp)}`;
   },
 });
+/** Forgets a saved room that has expired, so the panel shows the lobby. */
+async function checkRoom() {
+  const saved = await readRoom();
+  if (!saved) return;
+  try {
+    // Joining again posts no new message.
+    await saveRoom(await joinRoom(getClient(), saved.code, { username: saved.username, clientType: 'extension' }));
+  } catch (error) {
+    if ((error as { message?: string }).message === 'Room does not exist') await clearRoom();
+  }
+}
+
+const inTab = async <T>(tabId: number, func: () => T) =>
+  (await chrome.scripting.executeScript({ target: { tabId }, func }))[0]?.result as T;
+const addScript = async (tabId: number, file: string) => {
+  await chrome.scripting.executeScript({ target: { tabId }, files: [file] });
+};
+
+const toggle = createToggle({
+  panelState: (tabId) => inTab(tabId, () => {
+    const panel = document.querySelector('couch-panel');
+    if (!panel) return 'none' as const;
+    return panel.hasAttribute('data-hidden') ? 'hidden' as const : 'open' as const;
+  }),
+  runPanel: (tabId) => addScript(tabId, 'panel.js'),
+  closePanel: async (tabId) => {
+    await chrome.storage.session.remove(panelKey(tabId));
+    await inTab(tabId, () => void document.querySelector('couch-panel')?.dispatchEvent(new Event('couch-close')));
+  },
+  runVideo: (tabId) => addScript(tabId, 'content.js'),
+  readTab,
+  saveTab: (tab) => (tab
+    ? chrome.storage.session.set({ [TAB_KEY]: tab })
+    : chrome.storage.session.remove(TAB_KEY)),
+  setBlocked: (tabId, blocked) => {
+    void chrome.action.setBadgeText({ tabId, text: blocked ? '!' : '' });
+    void chrome.action.setTitle({ tabId, title: blocked ? 'Couch can’t run on this page' : 'Show or hide Couch' });
+  },
+});
+
+chrome.action.onClicked.addListener((tab) => {
+  if (tab.id === undefined) return;
+  void toggle(tab.id);
+  void checkRoom();
+});
+
 chrome.runtime.onStartup.addListener(sync);
 chrome.runtime.onInstalled.addListener(sync);
 sync();

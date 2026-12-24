@@ -1,4 +1,4 @@
-/** What the popup shows about the connection. Cleared when the browser closes. */
+/** What the panel shows about the connection. Cleared when the browser closes. */
 export interface Status {
   code: string;
   /** Online usernames, host first. */

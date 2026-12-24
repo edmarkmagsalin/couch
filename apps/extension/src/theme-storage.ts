@@ -2,7 +2,7 @@ import { THEME_STORAGE_KEY, type ThemeStorage, type ThemeTarget } from '@couch/u
 
 /**
  * The theme choice in `chrome.storage`, so it is the same on every website and
- * in the popup. Applies it to `target`, now and when it changes elsewhere.
+ * elsewhere. Applies it to `target`, now and when it changes elsewhere.
  */
 export async function connectTheme(target: ThemeTarget) {
   let saved: string | null = null;
