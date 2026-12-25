@@ -1,12 +1,10 @@
-import { ThemeToggle } from '@couch/ui';
 import { useEffect } from 'react';
-import { REPO_URL } from './links';
+import { SiteFooter } from './components/SiteFooter';
+import { SiteHeader } from './components/SiteHeader';
 import { Home } from './pages/Home';
 import { Privacy } from './pages/Privacy';
 import { Remote } from './pages/Remote';
 import { Terms } from './pages/Terms';
-
-const linkClass = 'inline-flex min-h-10 items-center text-sm text-muted-foreground underline';
 
 function NotReady() {
   return <p className="py-8 text-center text-muted-foreground">This page isn’t ready yet.</p>;
@@ -30,19 +28,12 @@ export function App({ path }: { path: string }) {
   return (
     <>
       <div aria-hidden="true" className="backdrop-glow opacity-90" />
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 p-4">
-        <header className="flex items-center justify-between">
-          <a href="/" className="text-xl font-bold text-primary">couch</a>
-          <ThemeToggle />
-        </header>
-        <main className="flex flex-col gap-3">
+      <div className="relative flex min-h-dvh flex-col">
+        <SiteHeader />
+        <main className="mx-auto flex w-full max-w-md flex-col gap-3 p-4">
           <Page />
         </main>
-        <footer className="mt-auto flex justify-center gap-4">
-          <a className={linkClass} href="/privacy">Privacy</a>
-          <a className={linkClass} href="/terms">Terms</a>
-          <a className={linkClass} href={REPO_URL}>GitHub</a>
-        </footer>
+        <SiteFooter />
       </div>
     </>
   );

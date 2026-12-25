@@ -18,7 +18,8 @@ export function Home() {
           <a className={cn(buttonVariants(), 'flex-1')} href={RELEASES_URL}>
             <Download aria-hidden="true" />Download
           </a>
-          <a className={cn(buttonVariants({ variant: 'glass' }), 'flex-1')} href="/remote">
+          {/* Secret for now: remove `hidden` to make the remote public. */}
+          <a className={cn(buttonVariants({ variant: 'glass' }), 'hidden flex-1')} href="/remote">
             <Smartphone aria-hidden="true" />Open remote
           </a>
         </div>
