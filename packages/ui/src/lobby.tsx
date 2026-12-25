@@ -1,4 +1,4 @@
-import { isRoomCode } from '@couch/core';
+import { isRoomCode, NAME_MAX_LENGTH } from '@couch/core';
 import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from './components/button';
@@ -15,12 +15,15 @@ interface LobbyProps {
 }
 
 export function Lobby({ initialName, initialCode, busy, error, onEnter }: LobbyProps) {
-  const [name, setName] = useState(initialName);
+  const [name, setName] = useState(initialName.slice(0, NAME_MAX_LENGTH));
   const [code, setCode] = useState(initialCode);
   const [problem, setProblem] = useState('');
 
-  function enter(room?: string) {
-    if (!name.trim()) return setProblem('Enter your name first.');
+  const joining = code.trim() !== '';
+
+  function enter() {
+    const room = joining ? code.trim().toLowerCase() : undefined;
+    if (!name.trim()) return;
     if (room !== undefined && !isRoomCode(room)) return setProblem('A room code has 6 letters or numbers.');
     setProblem('');
     onEnter(name.trim(), room);
@@ -28,34 +31,34 @@ export function Lobby({ initialName, initialCode, busy, error, onEnter }: LobbyP
 
   return (
     <>
-      <Card className="flex flex-col gap-2">
-        <h1 className="font-semibold">Your name</h1>
-        <Input
-          aria-label="Your name" placeholder="Name" autoComplete="nickname" maxLength={80}
-          value={name} onChange={(event) => setName(event.target.value)}
-        />
-        <Button disabled={busy} onClick={() => enter()}>
-          <Plus aria-hidden="true" />Create room
-        </Button>
-      </Card>
       <Card>
         <form
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            enter(code.trim().toLowerCase());
+            enter();
           }}
         >
-          <h2 className="font-semibold">Have a code?</h2>
           <div className="flex gap-2">
-            <Input
-              aria-label="Room code" placeholder="Room code" autoCapitalize="none" autoComplete="off" maxLength={6}
-              value={code} onChange={(event) => setCode(event.target.value)}
-            />
-            <Button type="submit" variant="glass" disabled={busy}>
-              <LogIn aria-hidden="true" />Join
-            </Button>
+            <label className="flex min-w-0 flex-1 flex-col gap-1 font-semibold">
+              Your name
+              <Input
+                placeholder="Name" autoComplete="nickname" maxLength={NAME_MAX_LENGTH} className="font-normal"
+                value={name} onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label className="flex w-28 shrink-0 flex-col gap-1 font-semibold">
+              Room code
+              <Input
+                placeholder="Code" autoCapitalize="none" autoComplete="off" maxLength={6} className="font-normal"
+                value={code} onChange={(event) => setCode(event.target.value)}
+              />
+            </label>
           </div>
+          <Button type="submit" disabled={busy || !name.trim()}>
+            {joining ? <LogIn aria-hidden="true" /> : <Plus aria-hidden="true" />}
+            {joining ? 'Join room' : 'Create room'}
+          </Button>
         </form>
       </Card>
       <output className="text-sm text-destructive">{problem || error}</output>

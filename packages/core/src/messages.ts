@@ -3,6 +3,7 @@ import { CHAT_HISTORY_LIMIT, normalizeReply } from './chat';
 import type { Membership } from './membership';
 import type { ChatMessage, PositionCheck, ReplyReference } from './types';
 
+export const NAME_MAX_LENGTH = 15;
 export const MESSAGE_MAX_LENGTH = 2000;
 
 const DUPLICATE_KEY = '23505';

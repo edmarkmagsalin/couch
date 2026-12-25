@@ -1,4 +1,6 @@
-import { createRoom, isRoomCode, joinRoom, leaveRoom, type Membership } from '@couch/core';
+import {
+  createRoom, isRoomCode, joinRoom, leaveRoom, NAME_MAX_LENGTH, type Membership,
+} from '@couch/core';
 import { Lobby } from '@couch/ui';
 import { useEffect, useRef, useState } from 'react';
 import { getClient } from '../remote/client';
@@ -16,7 +18,7 @@ export function Remote() {
     const code = params.get('roomCode')?.trim().toLowerCase() ?? '';
     return {
       code: isRoomCode(code) ? code : '',
-      username: params.get('username')?.trim().slice(0, 80) ?? '',
+      username: params.get('username')?.trim().slice(0, NAME_MAX_LENGTH) ?? '',
     };
   });
   const [membership, setMembership] = useState<Membership | null>(null);
