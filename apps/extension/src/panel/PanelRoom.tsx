@@ -1,13 +1,13 @@
 import type { Membership } from '@couch/core';
 import { Button, cn, Lobby } from '@couch/ui';
-import { Copy, Eraser, LogOut } from 'lucide-react';
+import { Eraser, Link, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { readName, readRoom } from '../room-store';
 import { readStatus, STATUS_KEY, type Status } from '../status';
 import { useCleared } from './cleared';
 import { PanelChat } from './PanelChat';
-import { remoteLink } from './remote-link';
+import { inviteCode, inviteLink, remoteLink } from './remote-link';
 import { RoomQr } from './RoomQr';
 import type { Unread } from './unread';
 
@@ -64,10 +64,10 @@ export function PanelRoom({ wide, hidden, onUnread }: {
     }
   }
 
-  async function copyCode(code: string) {
+  async function copyInvite(code: string) {
     try {
-      await navigator.clipboard.writeText(code);
-      setNote('Room code copied.');
+      await navigator.clipboard.writeText(inviteLink(location.href, code));
+      setNote('Room invite link copied.');
     } catch {
       setNote(`Couldn’t copy. Share the code ${code}.`);
     }
@@ -78,7 +78,7 @@ export function PanelRoom({ wide, hidden, onUnread }: {
     return (
       <div className="mx-auto flex w-full max-w-90 flex-col gap-3 overflow-auto p-3">
         <Lobby
-          initialName={name} initialCode="" busy={busy} error={error}
+          initialName={name} initialCode={inviteCode(location.href)} busy={busy} error={error}
           onEnter={(username, code) => void ask(code
             ? { type: 'room', action: 'join', username, code }
             : { type: 'room', action: 'create', username })}
@@ -104,10 +104,10 @@ export function PanelRoom({ wide, hidden, onUnread }: {
           </output>
         </div>
         <Button
-          variant="glass" size="icon" className="size-8" aria-label="Copy room code" title="Copy room code"
-          onClick={() => void copyCode(room.code)}
+          variant="glass" size="icon" className="size-8" aria-label="Copy room invite link" title="Copy room invite link"
+          onClick={() => void copyInvite(room.code)}
         >
-          <Copy aria-hidden="true" />
+          <Link aria-hidden="true" />
         </Button>
         <Button
           variant="glass" size="icon" className="size-8" aria-label="Clear chat on this device" title="Clear chat on this device"

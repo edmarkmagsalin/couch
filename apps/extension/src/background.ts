@@ -1,6 +1,6 @@
 import {
   checkPositions, connectPresence, connectRequests, connectTyping, currentPosition, fetchHistory, fetchJoinState, fetchPlayback,
-  formatTimestamp, joinRoom,  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
+   joinRoom,  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
   REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback, syncToFurthestBehind,
   type Membership, type Participant, type PlaybackState, type PositionSource, type Requests,
 } from '@couch/core';
@@ -247,11 +247,6 @@ servePanel(chat, {
     // This browser ignores its own playback events, so move the synced tab here.
     await tabSync.apply();
     await logPlaybackAction(getClient(), code, 'seek', seconds);
-  },
-  timeMessage: async () => {
-    const state = await tabPlayer.getState();
-    if (!state) throw new Error('No video found on this page.');
-    return `I’m at ${formatTimestamp(state.timestamp)}`;
   },
 });
 /** Forgets a saved room that has expired, so the panel shows the lobby. */

@@ -42,8 +42,6 @@ export interface VideoActions {
   check(): Promise<void>;
   sync(username: string): Promise<void>;
   seek(seconds: number): Promise<void>;
-  /** The message to post. */
-  timeMessage(): Promise<string>;
 }
 
 export function servePanel(chat: ChatFeed, video: VideoActions) {
@@ -80,9 +78,6 @@ export function servePanel(chat: ChatFeed, video: VideoActions) {
       if (request.type === 'send') return send(request.message);
       if (request.type === 'room') return changeRoom(request);
       if (request.type === 'seek') return video.seek(request.seconds);
-      if (request.type === 'share-time') {
-        return send({ id: crypto.randomUUID(), text: await video.timeMessage(), replyTo: null });
-      }
       return request.action === 'check' ? video.check() : video.sync(request.username);
     };
     work().then(

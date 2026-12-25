@@ -1,13 +1,12 @@
 import { parseSeekCommand, type ChatMessage, type Membership, type OutgoingMessage } from '@couch/core';
 import { Button, ChatView, newMessageId } from '@couch/ui';
-import { Clock } from 'lucide-react';
+import { Timer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { after } from './cleared';
 import { EmojiBar } from './EmojiBar';
 import { fly, isReaction } from './reactions';
-import { SyncBar } from './SyncBar';
 import { NONE_UNREAD, summarize, unreadMessages, type Unread } from './unread';
 
 async function ask(request: PanelRequest) {
@@ -37,7 +36,7 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
-  async function act(request: Extract<PanelRequest, { type: 'positions' | 'seek' | 'share-time' }>) {
+  async function act(request: Extract<PanelRequest, { type: 'positions' | 'seek' }>) {
     setBusy(true);
     setProblem('');
     try {
@@ -118,10 +117,7 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
 
   return (
     <div ref={root} className="flex min-h-0 flex-1 flex-col">
-      <SyncBar
-        messages={messages} username={room.username} busy={busy} problem={problem}
-        onCheck={() => void act({ type: 'positions', action: 'check' })} onSync={sync}
-      />
+      {problem && <output className="px-3 pt-1 text-sm text-destructive">{problem}</output>}
       <ChatView
         className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
         username={room.username} messages={shown} onSync={sync} onSeek={seek}
@@ -129,10 +125,10 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
           <>
             <EmojiBar onPick={react} />
             <Button
-              variant="glass" size="icon" className="size-8 shrink-0" disabled={busy} aria-label="Share video time" title="Share video time"
-              onClick={() => void act({ type: 'share-time' })}
+              variant="glass" size="icon" className="size-8 shrink-0" disabled={busy} aria-label="Check playback times" title="Check playback times"
+              onClick={() => void act({ type: 'positions', action: 'check' })}
             >
-              <Clock aria-hidden="true" />
+              <Timer aria-hidden="true" />
             </Button>
           </>
         )}

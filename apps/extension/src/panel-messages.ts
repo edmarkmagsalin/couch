@@ -10,8 +10,6 @@ export type PanelRequest =
   /** Move everyone to this user, if they are still the furthest behind. */
   | { type: 'positions'; action: 'sync'; username: string }
   | { type: 'seek'; seconds: number }
-  /** Post the synced video’s current time in the chat. */
-  | { type: 'share-time' }
   /** Was this tab’s panel hidden before the page changed? */
   | { type: 'panel-state' }
   | { type: 'send'; message: OutgoingMessage };
