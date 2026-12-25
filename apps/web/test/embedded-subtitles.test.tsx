@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  parseTracks, pickTrack, readEmbeddedSubtitles, textTracks, type Engine,
+  parseTracks, pickTrack, readEmbeddedSubtitles, stageLabel, textTracks, type Engine,
 } from '../src/player/embedded-subtitles';
 
 const log = `Input #0, matroska,webm, from '/input/video.mkv':
@@ -44,6 +44,16 @@ describe('tracks', () => {
   });
 });
 
+describe('status text', () => {
+  it('names the language when it is known', () => {
+    const track = (language?: string) => ({ index: 1, codec: 'subrip', language, isDefault: false });
+    expect(stageLabel('reading', track('eng'))).toBe('Reading the English subtitles…');
+    for (const unknown of [undefined, 'und', '??']) {
+      expect(stageLabel('reading', track(unknown))).toBe('Reading the subtitles…');
+    }
+  });
+});
+
 describe('reading embedded subtitles', () => {
   it('converts the chosen track and closes ffmpeg', async () => {
     const options = fake();
@@ -51,7 +61,7 @@ describe('reading embedded subtitles', () => {
     const result = await readEmbeddedSubtitles(video, { ...options, onStage });
     expect(result).toMatchObject({ status: 'loaded', vtt, track: { index: 2 } });
     expect(options.engine.run).toHaveBeenLastCalledWith(expect.arrayContaining(['0:2']));
-    expect(onStage.mock.calls.flat()).toEqual(['loading', 'checking', 'reading']);
+    expect(onStage.mock.calls.map(([stage]) => stage)).toEqual(['loading', 'checking', 'reading']);
     expect(options.engine.close).toHaveBeenCalled();
   });
 

@@ -20,7 +20,8 @@ export type Stage = 'loading' | 'checking' | 'reading';
 type Options = {
   signal: AbortSignal;
   createEngine: () => Promise<Engine>;
-  onStage?: (stage: Stage) => void;
+  /** `track` is given once one is being read. */
+  onStage?: (stage: Stage, track?: Track) => void;
   /** A track the viewer picked, instead of the usual one. */
   index?: number;
 };
@@ -56,6 +57,22 @@ export const textTracks = (tracks: Track[]) => tracks.filter(({ codec }) => TEXT
 export const pickTrack = (tracks: Track[]) =>
   tracks.find((track) => track.isDefault) ?? tracks.find(({ language }) => language === 'eng') ?? tracks[0];
 
+function languageName(code?: string) {
+  if (!code || code === 'und') return;
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' }).of(code);
+  } catch {
+    // Some files hold codes that aren't valid.
+  }
+}
+
+export function stageLabel(stage: Stage, track?: Track) {
+  if (stage === 'loading') return 'Loading the subtitle reader…';
+  if (stage === 'checking') return 'Checking for embedded subtitles…';
+  const language = languageName(track?.language);
+  return language ? `Reading the ${language} subtitles…` : 'Reading the subtitles…';
+}
+
 /** Reads one text subtitle track from a video file as WebVTT. */
 export async function readEmbeddedSubtitles(
   video: File,
@@ -81,7 +98,7 @@ export async function readEmbeddedSubtitles(
     const track = index === undefined ? pickTrack(tracks) : tracks.find((next) => next.index === index);
     if (!track) return { status: all.length ? 'unsupported' : 'none' };
 
-    onStage?.('reading');
+    onStage?.('reading', track);
     const { code } = await engine.run(['-i', input, '-map', `0:${track.index}`, '-c:s', 'webvtt', 'subtitle.vtt']);
     signal.throwIfAborted();
     if (code !== 0) throw new Error('The subtitle track couldn’t be converted.');

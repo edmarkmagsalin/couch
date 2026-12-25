@@ -1,9 +1,11 @@
 import { Button, cn, Dropzone, Input, useFileDrop } from '@couch/ui';
 import { Video, VideoPlayer, VideoSkin } from '@videojs/react/video';
 import '@videojs/react/video/skin.css';
-import { Captions, CaptionsOff, FolderOpen, History, Link, Upload, X } from 'lucide-react';
+import { Captions, CaptionsOff, FolderOpen, History, Link, LoaderCircle, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { readEmbeddedSubtitles, stageLabel } from '../player/embedded-subtitles';
+import { createFfmpegEngine } from '../player/ffmpeg-engine';
 import {
   forgetLast, readLast, sameVideo, saveLast, type LastVideo, type Subtitles, type VideoHandle,
 } from '../player/last-video';
@@ -26,6 +28,9 @@ export function Player() {
   const [note, setNote] = useState('');
   const [subtitles, setSubtitles] = useState<Subtitles | null>(null);
   const [track, setTrack] = useState('');
+  // What is being done with the subtitles inside the video, while it is.
+  const [reading, setReading] = useState('');
+  const extraction = useRef<AbortController>(null);
   const element = useRef<HTMLVideoElement>(null);
   const subtitleInput = useRef<HTMLInputElement>(null);
   // Changes with the video, so a slow subtitle read can't land on the next one.
@@ -45,6 +50,40 @@ export function Player() {
   const [badgeSlot, setBadgeSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setBadgeSlot(document.getElementById('header-badge')), []);
 
+  function stopReading() {
+    extraction.current?.abort();
+    setReading('');
+  }
+
+  async function readEmbedded(file: File) {
+    const controller = new AbortController();
+    extraction.current = controller;
+    const { signal } = controller;
+    setReading(stageLabel('loading'));
+    try {
+      const result = await readEmbeddedSubtitles(file, {
+        signal,
+        createEngine: createFfmpegEngine,
+        onStage: (stage, found) => !signal.aborted && setReading(stageLabel(stage, found)),
+      });
+      if (signal.aborted) return;
+      if (result.status === 'loaded') {
+        setSubtitles({ vtt: result.vtt, offset: 0 });
+        setNote('Embedded subtitles loaded. Turn captions on or off in the video controls.');
+      } else {
+        setNote(result.status === 'none'
+          ? 'No subtitles were found inside this video.'
+          : 'This video’s subtitles are images, which can’t be shown. Add an SRT or VTT file instead.');
+      }
+    } catch {
+      if (!signal.aborted) setError('The embedded subtitles couldn’t be read. Add an SRT or VTT file instead.');
+    }
+    if (!signal.aborted) setReading('');
+  }
+
+  // Stops ffmpeg when the page is left.
+  useEffect(() => () => extraction.current?.abort(), []);
+
   function removeSubtitles() {
     setSubtitles(null);
     setNote('');
@@ -60,6 +99,7 @@ export function Player() {
     }
     // A chosen file wins over one still being looked for.
     search.current?.abort();
+    stopReading();
     setError('');
     setNote('Subtitles loaded. Turn captions on or off in the video controls.');
     setSubtitles({ vtt, offset: 0 });
@@ -69,6 +109,7 @@ export function Player() {
 
   function show(next: Source) {
     setQueryLink(next.kind === 'LINK' ? next.url : undefined);
+    stopReading();
     videoId.current++;
     started.current = '';
     const saved = sameVideo(last.current, identity(next)) ? last.current!.subtitles : null;
@@ -84,6 +125,8 @@ export function Player() {
   function openVideo(file: File, handle?: VideoHandle) {
     const details = { size: file.size, modified: file.lastModified, handle };
     show({ url: URL.createObjectURL(file), name: file.name, kind: 'LOCAL', file: details });
+    // Saved subtitles come back instead.
+    if (/\.mkv$/i.test(file.name) && !restored.current) void readEmbedded(file);
   }
 
   async function open(files: File[], items: DataTransferItem[] = []) {
@@ -243,6 +286,7 @@ export function Player() {
     setQueryLink();
     last.current = null;
     void forgetLast().catch(() => setError('The saved video couldn’t be removed.'));
+    stopReading();
     videoId.current++;
     started.current = '';
     setSubtitles(null);
@@ -276,6 +320,21 @@ export function Player() {
               </VideoSkin>
             </VideoPlayer>
           </div>
+          {reading && (
+            <output className="flex flex-wrap items-center gap-2.5 text-muted-foreground">
+              <LoaderCircle aria-hidden="true" className="size-5 animate-spin text-primary motion-reduce:animate-none" />
+              {reading}
+              <Button
+                variant="glass" className="ml-auto rounded-full"
+                onClick={() => {
+                  stopReading();
+                  setNote('Stopped reading subtitles.');
+                }}
+              >
+                <X aria-hidden="true" />Cancel
+              </Button>
+            </output>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {subtitles ? (
               <>
