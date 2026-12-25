@@ -1,6 +1,6 @@
 import { Button, Slider, type Theme, type ThemeTarget } from '@couch/ui';
 import { LogOut, Settings as SettingsIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { readRoom } from '../room-store';
 import { MIN_OPACITY } from './size';
@@ -17,7 +17,7 @@ interface SettingsProps {
 }
 
 /** Only mounted while open, so it reads the theme and room as they are now. */
-function Menu({ host, setTheme, opacity, onOpacity }: SettingsProps) {
+function Menu({ host, setTheme, opacity, onOpacity, onLeft }: SettingsProps & { onLeft: () => void }) {
   const [theme, setChosen] = useState(host.dataset.theme ?? null);
   const [inRoom, setInRoom] = useState(false);
   const [error, setError] = useState('');
@@ -28,8 +28,8 @@ function Menu({ host, setTheme, opacity, onOpacity }: SettingsProps) {
     const request: PanelRequest = { type: 'room', action: 'leave' };
     try {
       const reply: PanelReply = await chrome.runtime.sendMessage(request);
-      setError(reply.error ?? '');
-      if (!reply.error) setInRoom(false);
+      if (reply.error) setError(reply.error);
+      else onLeft();
     } catch {
       setError('Couch was updated. Reload this page.');
     }
@@ -77,17 +77,24 @@ function Menu({ host, setTheme, opacity, onOpacity }: SettingsProps) {
 
 export function Settings(props: SettingsProps) {
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  // Focus goes back to the button, as the control that had it is gone.
+  function close(container: Element | null) {
+    setOpen(false);
+    container?.querySelector('button')?.focus();
+  }
 
   return (
     <div
+      ref={root}
       className="flex"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return;
-        setOpen(false);
-        event.currentTarget.querySelector('button')?.focus();
+        close(event.currentTarget);
       }}
     >
       <Button
@@ -96,7 +103,7 @@ export function Settings(props: SettingsProps) {
       >
         <SettingsIcon aria-hidden="true" />
       </Button>
-      {open && <Menu {...props} />}
+      {open && <Menu {...props} onLeft={() => close(root.current)} />}
     </div>
   );
 }
