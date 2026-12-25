@@ -1,6 +1,6 @@
 import type { Membership } from '@couch/core';
 import { Button, cn, Lobby } from '@couch/ui';
-import { Eraser, Link, LogOut } from 'lucide-react';
+import { Copy, Eraser, Link, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { readName, readRoom } from '../room-store';
@@ -64,6 +64,15 @@ export function PanelRoom({ wide, hidden, onUnread }: {
     }
   }
 
+  async function copyCode(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setNote('Room code copied.');
+    } catch {
+      setNote(`Couldn’t copy. Share the code ${code}.`);
+    }
+  }
+
   async function copyInvite(code: string) {
     try {
       await navigator.clipboard.writeText(inviteLink(location.href, code));
@@ -103,6 +112,12 @@ export function PanelRoom({ wide, hidden, onUnread }: {
             {live?.problem || names || 'Connecting...'}
           </output>
         </div>
+        <Button
+          variant="glass" size="icon" className="size-8" aria-label="Copy room code" title="Copy room code"
+          onClick={() => void copyCode(room.code)}
+        >
+          <Copy aria-hidden="true" />
+        </Button>
         <Button
           variant="glass" size="icon" className="size-8" aria-label="Copy room invite link" title="Copy room invite link"
           onClick={() => void copyInvite(room.code)}
