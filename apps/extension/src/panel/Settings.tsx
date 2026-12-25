@@ -12,8 +12,7 @@ const THEMES: { label: string; value: Theme | null }[] = [
 interface SettingsProps {
   host: ThemeTarget;
   setTheme: (theme: Theme | null) => void;
-  /** Leave out to hide the slider. */
-  opacity?: number;
+  opacity: number;
   onOpacity: (opacity: number) => void;
 }
 
@@ -58,16 +57,14 @@ function Menu({ host, setTheme, opacity, onOpacity }: SettingsProps) {
           </label>
         ))}
       </fieldset>
-      {opacity !== undefined && (
-        <label className="flex items-center gap-2">
-          Opacity
-          <Slider
-            className="h-8 min-w-0 flex-1" min={MIN_OPACITY} max={100} step={5} value={opacity}
-            // Saved as it changes: keyboards and screen readers have no "drop".
-            onChange={(event) => onOpacity(Number(event.target.value))}
-          />
-        </label>
-      )}
+      <label className="flex items-center gap-2">
+        Opacity
+        <Slider
+          className="h-8 min-w-0 flex-1" min={MIN_OPACITY} max={100} step={5} value={opacity}
+          // Saved as it changes: keyboards and screen readers have no "drop".
+          onChange={(event) => onOpacity(Number(event.target.value))}
+        />
+      </label>
       {inRoom && (
         <Button variant="glass" onClick={() => void leave()}>
           <LogOut aria-hidden="true" />Leave room

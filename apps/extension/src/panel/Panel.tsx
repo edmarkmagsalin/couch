@@ -82,8 +82,8 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
           top: at?.y,
           width: shown.width,
           height: dock === 'float' ? shown.height : undefined,
-          // Docked, the panel sits beside the page, so there is nothing to see through to.
-          opacity: dock === 'float' ? size.opacity / 100 : undefined,
+          // Docked too, because not every site can shrink to sit beside the panel.
+          opacity: size.opacity / 100,
         }}
       >
         <div aria-hidden="true" className="backdrop-glow" />
@@ -105,7 +105,7 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
             );
           })}
           <Settings
-            host={host} setTheme={setTheme} opacity={dock === 'float' ? size.opacity : undefined}
+            host={host} setTheme={setTheme} opacity={size.opacity}
             onOpacity={(opacity) => save({ ...size, opacity })}
           />
           <Button variant="ghost" size="icon" className="size-8" aria-label="Hide panel" title="Hide panel (Alt+Shift+C)" onClick={() => setHidden(true)}>
