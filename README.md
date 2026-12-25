@@ -11,7 +11,7 @@ Watch videos together with friends: a Chrome extension that keeps playback in sy
 | Folder | What it is |
 |---|---|
 | `apps/extension` | Chrome extension (Manifest V3, Chrome 116 or later) |
-| `apps/web` | Website and remote, deployed on Vercel |
+| `apps/web` | Website, deployed on Vercel |
 | `packages/core` | Room protocol, sync rules and types |
 | `packages/ui` | Shared components and theme |
 | `supabase` | Database migrations and access tests |

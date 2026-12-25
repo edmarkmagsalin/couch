@@ -22,9 +22,10 @@ describe('pages', () => {
     expect(render('/player')).toContain('ready yet');
   });
 
-  it('keeps the remote link hidden', () => {
-    const links = render('/').match(/<a [^>]*href="\/remote"[^>]*>|<a [^>]*class="[^"]*"[^>]*href="\/remote"/g)!;
+  it.each(['/', '/privacy', '/terms'])('hides every player and remote link on %s', (path) => {
+    const links = render(path).match(/<a [^>]*href="\/(player|remote)"[^>]*>/g)!;
     expect(links.length).toBeGreaterThan(0);
-    expect(links.filter((link) => link.includes('hidden'))).toHaveLength(links.length);
+    // React writes `class` before `href` for some links and after it for others.
+    expect(links.filter((link) => !/class="[^"]*\bhidden\b/.test(link))).toEqual([]);
   });
 });

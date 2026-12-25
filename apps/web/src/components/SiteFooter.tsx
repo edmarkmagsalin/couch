@@ -1,13 +1,13 @@
 import { CONTACT_URL, REPO_URL } from '../links';
 
 const groups = [
-  // Remote is secret for now: empty `secret` to show its link.
-  { title: 'Product', links: [['Player', '/player'], ['Remote', '/remote']] },
+  // Player and remote are secret for now: remove one from `secret` to show its link.
+  { title: 'Product', links: [['Features', '/#features'], ['Player', '/player'], ['Remote', '/remote']] },
   { title: 'Legal', links: [['Privacy', '/privacy'], ['Terms', '/terms']] },
   { title: 'Project', links: [['GitHub', REPO_URL], ['Contact', CONTACT_URL]] },
 ];
 
-const secret = ['/remote'];
+const secret = ['/player', '/remote'];
 
 export function SiteFooter() {
   return (
