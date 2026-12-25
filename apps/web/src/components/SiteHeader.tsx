@@ -6,6 +6,7 @@ import { RELEASES_URL } from '../links';
 const links = [
   { href: '/#features', label: 'Features' },
   { href: '/#how', label: 'How it works' },
+  { href: '/player', label: 'Player' },
   // Secret for now: remove `hidden` to make the remote public.
   { href: '/remote', label: 'Remote', className: 'hidden' },
 ];

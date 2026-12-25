@@ -23,7 +23,6 @@ describe('pages', () => {
   it('keeps the remote link hidden', () => {
     const links = render('/').match(/<a [^>]*href="\/remote"[^>]*>|<a [^>]*class="[^"]*"[^>]*href="\/remote"/g)!;
     expect(links.length).toBeGreaterThan(0);
-    // The footer link hides with its whole column.
-    expect(links.filter((link) => link.includes('hidden'))).toHaveLength(2);
+    expect(links.filter((link) => link.includes('hidden'))).toHaveLength(links.length);
   });
 });

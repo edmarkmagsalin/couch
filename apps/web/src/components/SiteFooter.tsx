@@ -1,11 +1,13 @@
 import { CONTACT_URL, REPO_URL } from '../links';
 
 const groups = [
-  // Remote is secret for now: remove `hidden` to show this column.
-  { title: 'Product', hidden: true, links: [['Remote', '/remote']] },
+  // Remote is secret for now: empty `secret` to show its link.
+  { title: 'Product', links: [['Player', '/player'], ['Remote', '/remote']] },
   { title: 'Legal', links: [['Privacy', '/privacy'], ['Terms', '/terms']] },
   { title: 'Project', links: [['GitHub', REPO_URL], ['Contact', CONTACT_URL]] },
 ];
+
+const secret = ['/remote'];
 
 export function SiteFooter() {
   return (
@@ -15,10 +17,10 @@ export function SiteFooter() {
           <p className="text-2xl font-extrabold tracking-tight text-primary">couch</p>
           <p>Watch together, even when you’re apart.</p>
         </div>
-        {groups.map(({ title, hidden, links }) => (
-          <nav key={title} aria-label={title} className={hidden ? 'hidden' : 'flex flex-col gap-2'}>
+        {groups.map(({ title, links }) => (
+          <nav key={title} aria-label={title} className="flex flex-col gap-2">
             <h2 className="font-semibold text-foreground">{title}</h2>
-            {links.map(([label, href]) => <a key={href} href={href} className="hover:text-foreground">{label}</a>)}
+            {links.map(([label, href]) => <a key={href} href={href} className={secret.includes(href) ? 'hidden' : 'hover:text-foreground'}>{label}</a>)}
           </nav>
         ))}
       </div>
