@@ -1,12 +1,12 @@
 import { readSubtitles } from './subtitles';
 
-/** Where subtitles with the video's name would be: `film.mp4` gives `film.vtt` and `film.srt`. */
+/** Where subtitles with the video's name would be: `film.mp4` gives `film.srt` and `film.vtt`. */
 export function nearbySubtitleLinks(videoUrl: string): string[] {
   const link = new URL(videoUrl);
   const extension = /\.[a-z0-9]{2,4}$/i;
   if (!extension.test(link.pathname)) return [];
   const path = link.pathname;
-  return ['.vtt', '.srt'].map((next) => {
+  return ['.srt', '.vtt'].map((next) => {
     link.pathname = path.replace(extension, next);
     return link.href;
   });

@@ -21,6 +21,8 @@ export function SiteHeader() {
     >
       <div className="relative mx-auto flex h-17 max-w-6xl items-center gap-2 px-4 md:gap-7 md:px-6">
         <a href="/" className="text-2xl font-extrabold tracking-tight text-primary">couch</a>
+        {/* The player puts its LOCAL or LINK badge here. */}
+        <span id="header-badge" className="empty:hidden" />
         <nav
           id="site-menu" aria-label="Main"
           className={cn(
