@@ -12,9 +12,9 @@ function NotReady() {
 
 const pages = {
   '/': { title: 'Watch together', Page: Home, wide: true },
-  '/privacy': { title: 'Privacy policy', Page: Privacy },
+  '/privacy': { title: 'Privacy policy', Page: Privacy, wide: true },
   '/remote': { title: 'Remote', Page: Remote },
-  '/terms': { title: 'Terms of use', Page: Terms },
+  '/terms': { title: 'Terms of use', Page: Terms, wide: true },
 };
 
 export function App({ path }: { path: string }) {

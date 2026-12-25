@@ -19,7 +19,7 @@ const sections: Section[] = [
   ],
   [
     'No warranty',
-    'Couch is provided as is. It may be interrupted, change or stop at any time.',
+    'Couch is provided as is. It may be interrupted, change or stop at any time. Rooms and chat history are temporary and may be deleted.',
   ],
   [
     'Liability',
