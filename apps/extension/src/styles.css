@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@import '@couch/ui/theme.css';
+
+/* Stops the page's inherited styles (font, colour, alignment) at the panel. */
+.couch-root {
+  all: initial;
+  color-scheme: inherit;
+  display: block;
+  font: 15px/1.45 system-ui, sans-serif;
+  color: var(--foreground);
+}
