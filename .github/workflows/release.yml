@@ -27,13 +27,18 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          manifest_version="$(jq -r '.version' chrome-extension/manifest.json)"
+          manifest_version="$(jq -r '.version' apps/extension/public/manifest.json)"
           test "$RELEASE_TAG" = "v$manifest_version"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Build extension package
         run: pnpm package
         env:
-          API_URL: ${{ secrets.API_URL }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_WEB_URL: ${{ vars.VITE_WEB_URL }}
           COUCH_PACKAGE_OUTPUT: ${{ runner.temp }}/couch-chrome-extension.zip
 
       - name: Publish GitHub release
