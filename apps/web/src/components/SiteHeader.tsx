@@ -1,7 +1,7 @@
 import { buttonVariants, Button, cn, ThemeToggle } from '@couch/ui';
 import { Download, Menu, X } from 'lucide-react';
 import { useState } from 'react';
-import { RELEASES_URL } from '../links';
+import { STORE_URL } from '../links';
 
 const links = [
   { href: '/#features', label: 'Features' },
@@ -43,7 +43,7 @@ export function SiteHeader() {
         </nav>
         <span className="flex-1 md:hidden" />
         <ThemeToggle />
-        <a className={cn(buttonVariants(), 'rounded-full')} href={RELEASES_URL}>
+        <a className={cn(buttonVariants(), 'rounded-full')} href={STORE_URL}>
           <Download aria-hidden="true" />Get Couch
         </a>
         <Button

@@ -4,7 +4,7 @@ Watch videos together with friends: a Chrome extension that keeps playback in sy
 
 - Website: https://couch.salikop.com
 - Privacy policy: https://couch.salikop.com/privacy
-- Releases: https://github.com/edmarkmagsalin/couch/releases
+- Install: https://chromewebstore.google.com/detail/couch/gmdkgopkfgigjphmcogliejciffkglob
 
 ## Layout
 

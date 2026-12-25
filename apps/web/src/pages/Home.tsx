@@ -1,7 +1,7 @@
 import { buttonVariants, cn } from '@couch/ui';
 import { Download, Link, MessageCircle, Play, RefreshCw, Smartphone } from 'lucide-react';
 import { useEffect } from 'react';
-import { RELEASES_URL } from '../links';
+import { STORE_URL } from '../links';
 
 const features = [
   { Icon: RefreshCw, title: 'Stays in sync', text: 'Play, pause and seek together. Sync up in one tap if someone falls behind.' },
@@ -41,7 +41,7 @@ export function Home() {
           Couch keeps everyone’s video in step and puts the chat right beside it.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <a className={pill()} href={RELEASES_URL}><Download aria-hidden="true" />Download for Chrome</a>
+          <a className={pill()} href={STORE_URL}><Download aria-hidden="true" />Add to Chrome</a>
           <a className={pill('glass')} href="#how">See how it works</a>
         </div>
         <div
