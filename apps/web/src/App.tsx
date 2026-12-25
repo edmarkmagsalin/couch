@@ -11,7 +11,7 @@ function NotReady() {
 }
 
 const pages = {
-  '/': { title: 'Watch together', Page: Home },
+  '/': { title: 'Watch together', Page: Home, wide: true },
   '/privacy': { title: 'Privacy policy', Page: Privacy },
   '/remote': { title: 'Remote', Page: Remote },
   '/terms': { title: 'Terms of use', Page: Terms },
@@ -19,7 +19,8 @@ const pages = {
 
 export function App({ path }: { path: string }) {
   const route = path.replace(/(.)\/+$/, '$1');
-  const { title, Page } = pages[route as keyof typeof pages] ?? { title: 'Coming soon', Page: NotReady };
+  const page = pages[route as keyof typeof pages] ?? { title: 'Coming soon', Page: NotReady };
+  const { title, Page } = page;
 
   useEffect(() => {
     document.title = `Couch — ${title}`;
@@ -30,7 +31,8 @@ export function App({ path }: { path: string }) {
       <div aria-hidden="true" className="backdrop-glow opacity-90" />
       <div className="relative flex min-h-dvh flex-col">
         <SiteHeader />
-        <main className="mx-auto flex w-full max-w-md flex-col gap-3 p-4">
+        {/* A wide page lays out its own sections. */}
+        <main className={'wide' in page ? undefined : 'mx-auto flex w-full max-w-md flex-col gap-3 p-4'}>
           <Page />
         </main>
         <SiteFooter />

@@ -14,6 +14,8 @@ describe('saved room', () => {
 describe('pages', () => {
   it('shows each route', () => {
     expect(render('/')).toContain('Watch together');
+    expect(render('/')).toContain('id="features"');
+    expect(render('/')).toContain('id="how"');
     expect(render('/privacy/')).toContain('What Couch handles');
     expect(render('/terms')).toContain('No warranty');
     expect(render('/remote')).toContain('Create room');

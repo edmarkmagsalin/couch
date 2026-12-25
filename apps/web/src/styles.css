@@ -1,2 +1,7 @@
 @import 'tailwindcss';
 @import '@couch/ui/theme.css';
+
+/* The reaction bubbles on the landing page. */
+@keyframes bob {
+  50% { translate: 0 -10px; }
+}
