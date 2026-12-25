@@ -6,4 +6,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // One `.env` at the repo root.
   envDir: '../..',
+  // Pre-bundling breaks ffmpeg's worker in dev.
+  optimizeDeps: { exclude: ['@ffmpeg/ffmpeg'] },
 });

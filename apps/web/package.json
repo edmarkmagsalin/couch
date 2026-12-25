@@ -13,6 +13,8 @@
   "dependencies": {
     "@couch/core": "workspace:*",
     "@couch/ui": "workspace:*",
+    "@ffmpeg/core": "0.12.10",
+    "@ffmpeg/ffmpeg": "0.12.15",
     "@supabase/supabase-js": "^2.121.0",
     "@videojs/react": "^10.2.0",
     "lucide-react": "^1.47.0",
