@@ -1,47 +1,44 @@
-import type { Source } from './video-link';
-
-const KEY = 'couch-player-last';
+/** A file the browser can reopen later. Only Chromium has these so far. */
+export type VideoHandle = {
+  kind: 'file' | 'directory';
+  getFile(): Promise<File>;
+  queryPermission?(descriptor: { mode: 'read' }): Promise<PermissionState>;
+  requestPermission?(descriptor: { mode: 'read' }): Promise<PermissionState>;
+};
 
 export type Subtitles = { vtt: string; offset: number };
 
-/** A local file is only remembered by name, because the page can't reopen it. */
-export type LastVideo = { name: string; url?: string; subtitles?: Subtitles };
+export type FileDetails = { size: number; modified: number; handle?: VideoHandle };
 
-type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+/** The video itself is never stored: a local one keeps only access to the file. */
+export type LastVideo = { name: string; url?: string; file?: FileDetails; subtitles: Subtitles | null };
 
-const linkOf = ({ kind, url }: Source) => (kind === 'LINK' ? url : undefined);
+type Identity = Pick<LastVideo, 'name' | 'url' | 'file'>;
 
-export function readLast(storage?: Store): LastVideo | null {
-  try {
-    const saved = JSON.parse((storage ?? localStorage).getItem(KEY) ?? 'null') as LastVideo | null;
-    if (typeof saved?.name !== 'string') return null;
-    const { name, url, subtitles } = saved;
-    const usable = typeof subtitles?.vtt === 'string' && Number.isFinite(subtitles.offset);
-    return { name, url: typeof url === 'string' ? url : undefined, subtitles: usable ? subtitles : undefined };
-  } catch {
-    return null;
-  }
+export function sameVideo(last: LastVideo | null, next: Identity): boolean {
+  if (!last) return false;
+  if (next.url || last.url) return next.url === last.url;
+  return next.name === last.name && next.file?.size === last.file?.size && next.file?.modified === last.file?.modified;
 }
 
-export function saveLast(video: Source, subtitles: Subtitles | null, storage?: Store) {
-  const last: LastVideo = { name: video.name, url: linkOf(video), subtitles: subtitles ?? undefined };
-  try {
-    (storage ?? localStorage).setItem(KEY, JSON.stringify(last));
-  } catch {
-    // Better to remember nothing than an older video.
-    forgetLast(storage);
-  }
+async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('couch-player', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('videos');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return new Promise<T>((resolve, reject) => {
+    const transaction = database.transaction('videos', mode);
+    const request = action(transaction.objectStore('videos'));
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(transaction.error);
+  }).finally(() => database.close());
 }
 
-export function forgetLast(storage?: Store) {
-  try {
-    (storage ?? localStorage).removeItem(KEY);
-  } catch {
-    // Storage is blocked, so nothing was saved.
-  }
-}
+export const readLast = async (): Promise<LastVideo | null> =>
+  ((await run('readonly', (store) => store.get('last'))) as LastVideo | undefined) ?? null;
 
-/** The saved subtitles, if they belong to this video. */
-export function savedSubtitles(last: LastVideo | null, video: Source): Subtitles | null {
-  return last && last.name === video.name && last.url === linkOf(video) ? (last.subtitles ?? null) : null;
-}
+export const saveLast = (last: LastVideo) => run('readwrite', (store) => store.put(last, 'last'));
+
+export const forgetLast = () => run('readwrite', (store) => store.delete('last'));

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { sameVideo } from '../src/player/last-video';
 import { pickFiles } from '../src/player/local-video';
 import { findSubtitles, nearbySubtitleLinks } from '../src/player/nearby-subtitles';
 import { offsetLabel, readSubtitles, shiftSubtitles } from '../src/player/subtitles';
-import { linkFromQuery, parseVideoLink } from '../src/player/video-link';
+import { linkFromQuery, parseVideoLink, withQueryLink } from '../src/player/video-link';
 import { restoreVolume, saveVolume } from '../src/player/volume';
 
 const file = (name: string, type = '') => new File([''], name, { type });
@@ -85,6 +86,30 @@ describe('subtitles beside a link', () => {
   it('stays quiet when there is none or the server blocks it', async () => {
     expect(await find(server({}))).toBeNull();
     expect(await find((async () => { throw new TypeError('blocked'); }) as typeof fetch)).toBeNull();
+  });
+});
+
+describe('last video', () => {
+  const file = { size: 10, modified: 1 };
+  const local = { name: 'a.mp4', file, subtitles: null };
+  const link = { name: 'a.mp4', url: 'https://a.test/a.mp4', subtitles: null };
+
+  it('matches a local file by name, size and date', () => {
+    expect(sameVideo(local, { name: 'a.mp4', file: { ...file } })).toBe(true);
+    expect(sameVideo(local, { name: 'a.mp4', file: { ...file, size: 11 } })).toBe(false);
+    expect(sameVideo(local, { name: 'a.mp4', url: link.url })).toBe(false);
+    expect(sameVideo(null, local)).toBe(false);
+  });
+
+  it('matches a link by its address', () => {
+    expect(sameVideo(link, { name: 'other', url: link.url })).toBe(true);
+    expect(sameVideo(link, { name: 'a.mp4', file })).toBe(false);
+  });
+
+  it('keeps the link in `?url=`', () => {
+    const page = withQueryLink('https://couch.test/player', 'https://a.test/a.mp4?k=1&t=2');
+    expect(linkFromQuery(new URL(page).search)).toHaveProperty('video.url', 'https://a.test/a.mp4?k=1&t=2');
+    expect(withQueryLink(page)).toBe('https://couch.test/player');
   });
 });
 

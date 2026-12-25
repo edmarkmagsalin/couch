@@ -1,4 +1,6 @@
-export type Source = { url: string; name: string; kind: 'LOCAL' | 'LINK' };
+import type { FileDetails } from './last-video';
+
+export type Source = { url: string; name: string; kind: 'LOCAL' | 'LINK'; file?: FileDetails };
 
 type Linked = { video: Source } | { error: string };
 
@@ -25,10 +27,15 @@ export function linkFromQuery(search = ''): Linked | null {
   return text ? parseVideoLink(text) : null;
 }
 
-/** Drops `?url=`, so a reload doesn't bring back a video that was closed or replaced. */
-export function forgetQueryLink() {
-  const page = new URL(location.href);
-  if (!page.searchParams.has('url')) return;
-  page.searchParams.delete('url');
-  history.replaceState(null, '', page);
+/** The page address with `?url=` set to the link, or without it. */
+export function withQueryLink(page: string, link?: string): string {
+  const address = new URL(page);
+  if (link) address.searchParams.set('url', link);
+  else address.searchParams.delete('url');
+  return address.href;
+}
+
+export function setQueryLink(link?: string) {
+  const next = withQueryLink(location.href, link);
+  if (next !== location.href) history.replaceState(null, '', next);
 }

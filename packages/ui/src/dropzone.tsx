@@ -2,8 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from './components/button';
 import { cn } from './lib/cn';
 
-/** Accepts files dropped anywhere on the page. Returns true while files are dragged over it. */
-export function useFileDrop(onFiles: (files: File[]) => void) {
+/**
+ * Accepts files dropped anywhere on the page. Returns true while files are dragged over it.
+ * `items` can only be read before the handler first awaits.
+ */
+export function useFileDrop(onFiles: (files: File[], items: DataTransferItem[]) => void) {
   const [dragging, setDragging] = useState(false);
   const handler = useRef(onFiles);
   handler.current = onFiles;
@@ -23,7 +26,8 @@ export function useFileDrop(onFiles: (files: File[]) => void) {
       if (!hasFiles(event)) return;
       event.preventDefault();
       setDragging(false);
-      handler.current([...event.dataTransfer!.files]);
+      const { files, items } = event.dataTransfer!;
+      handler.current([...files], [...items].filter((item) => item.kind === 'file'));
     };
     addEventListener('dragover', over);
     addEventListener('dragleave', leave);
@@ -46,11 +50,13 @@ type DropzoneProps = {
   /** From `useFileDrop`, which also handles the drop. */
   dragging: boolean;
   children?: ReactNode;
+  /** Replaces the built-in file input when the button is pressed. */
+  onChoose?: () => void;
   /** Shown under the choose button. */
   actions?: ReactNode;
 };
 
-export function Dropzone({ accept, buttonLabel, onFiles, dragging, children, actions }: DropzoneProps) {
+export function Dropzone({ accept, buttonLabel, onFiles, dragging, children, onChoose, actions }: DropzoneProps) {
   const input = useRef<HTMLInputElement>(null);
 
   return (
@@ -61,7 +67,7 @@ export function Dropzone({ accept, buttonLabel, onFiles, dragging, children, act
       )}
     >
       {children}
-      <Button className="h-11 rounded-full px-5" onClick={() => input.current?.click()}>
+      <Button className="h-11 rounded-full px-5" onClick={onChoose ?? (() => input.current?.click())}>
         {buttonLabel}
       </Button>
       {actions}
