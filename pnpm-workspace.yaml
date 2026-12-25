@@ -2,7 +2,6 @@ packages:
   - apps/*
   - packages/*
   - supabase
-  - frontend # moves to apps/web in Phase 15
 
 catalog:
   typescript: ~6.0.3
