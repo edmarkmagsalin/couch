@@ -32,6 +32,11 @@ export function PanelRoom({ wide, hidden, onUnread }: {
   const [latest, setLatest] = useState(0);
   const cleared = useCleared(room?.code ?? '');
 
+  // A hidden panel can't show the modal, but the modal would still block the page.
+  useEffect(() => {
+    if (hidden) setQr(false);
+  }, [hidden]);
+
   useEffect(() => {
     if (!note.text) return;
     const timer = setTimeout(() => setNote({ text: '' }), NOTE_MS);

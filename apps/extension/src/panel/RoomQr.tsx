@@ -1,9 +1,16 @@
 import { Button } from '@couch/ui';
 import { X } from 'lucide-react';
 import { create } from 'qrcode';
+import { useEffect, useRef } from 'react';
 
 /** Drawn here, so the link never leaves the browser. */
 export function RoomQr({ link, username, onClose }: { link: string; username: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  // No close on cleanup: removing the element is enough, and its late `close` event would shut a reopened one.
+  useEffect(() => {
+    if (!dialog.current!.open) dialog.current!.showModal();
+  }, []);
+
   const { size, data } = create(link, { errorCorrectionLevel: 'Q' }).modules;
   let path = '';
   data.forEach((dark, i) => {
@@ -11,20 +18,28 @@ export function RoomQr({ link, username, onClose }: { link: string; username: st
   });
 
   return (
-    <figure className="m-0 flex basis-full flex-col items-center gap-1">
-      {/* Always black on white, which phone cameras read best. */}
-      <svg
-        role="img" aria-label="QR code for Couch Remote" shapeRendering="crispEdges"
-        viewBox={`-2 -2 ${size + 4} ${size + 4}`} className="w-full max-w-56 rounded-lg bg-white"
-      >
-        <path d={path} fill="#000" />
-      </svg>
-      <figcaption className="text-center text-sm text-muted-foreground">
-        Scan to open Couch Remote as {username}.
-      </figcaption>
-      <Button variant="glass" onClick={onClose}>
-        <X aria-hidden="true" />Close
-      </Button>
-    </figure>
+    // Modal, so it sits above the page and the panel whatever their size or opacity.
+    <dialog
+      ref={dialog} aria-label="Couch Remote QR code" onClose={onClose}
+      className="m-auto w-72 max-w-[90vw] rounded-xl border bg-popover p-0 text-popover-foreground shadow-lg backdrop:bg-black/60"
+      // The content fills the dialog, so a click on the dialog itself is on the backdrop.
+      onClick={(event) => event.target === event.currentTarget && onClose()}
+    >
+      <figure className="m-0 flex flex-col items-center gap-2 p-4">
+        {/* Always black on white, which phone cameras read best. */}
+        <svg
+          role="img" aria-label="QR code for Couch Remote" shapeRendering="crispEdges"
+          viewBox={`-2 -2 ${size + 4} ${size + 4}`} className="w-full max-w-56 rounded-lg bg-white"
+        >
+          <path d={path} fill="#000" />
+        </svg>
+        <figcaption className="text-center text-sm text-muted-foreground">
+          Scan to open Couch Remote as {username}.
+        </figcaption>
+        <Button variant="glass" onClick={onClose}>
+          <X aria-hidden="true" />Close
+        </Button>
+      </figure>
+    </dialog>
   );
 }
