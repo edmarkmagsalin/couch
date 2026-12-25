@@ -43,4 +43,4 @@ pnpm lint && pnpm typecheck && pnpm test
 ## Release
 
 - `pnpm package` builds the extension zip. `VITE_WEB_URL` must be the live `https://` address.
-- `pnpm release` bumps the version, tags it and pushes. GitHub Actions then publishes the zip, using the `VITE_*` repository variables.
+- `pnpm release` bumps the minor version, tags it and pushes. `pnpm release major` bumps the major version, and `pnpm release current` tags the manifest's version without changing it. GitHub Actions then publishes the zip, using the `VITE_*` repository variables.

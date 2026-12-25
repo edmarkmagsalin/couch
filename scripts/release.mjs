@@ -13,6 +13,12 @@ function git(args, options = {}) {
   return typeof output === 'string' ? output.trim() : '';
 }
 
+// `current` tags the manifest's version as it is, such as the one already sent to the store.
+const bump = process.argv[2] ?? 'minor';
+if (!['current', 'minor', 'major'].includes(bump)) {
+  throw new Error('Use: pnpm release [current|minor|major]');
+}
+
 if (git(['branch', '--show-current']) !== mainBranch) {
   throw new Error(`Releases must be created from ${mainBranch}.`);
 }
@@ -34,8 +40,12 @@ if (versionParts.length !== 2 || !versionParts.every((part) => /^\d+$/.test(part
   throw new Error('Manifest version must use n.n format');
 }
 
-versionParts[1] = String(Number(versionParts[1]) + 1);
-const version = versionParts.join('.');
+const [major, minor] = versionParts.map(Number);
+const version = {
+  current: manifest.version,
+  minor: `${major}.${minor + 1}`,
+  major: `${major + 1}.0`,
+}[bump];
 const tag = `v${version}`;
 
 if (git(['tag', '--list', tag])) {
@@ -46,8 +56,8 @@ if (git(['ls-remote', '--tags', remote, `refs/tags/${tag}`])) {
   throw new Error(`Tag ${tag} already exists on ${remote}.`);
 }
 
-manifest.version = version;
-writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+// Replaces only the version, so the rest of the file keeps its layout.
+writeFileSync(manifestPath, source.replace(/("version":\s*)"[^"]*"/, `$1"${version}"`));
 
 try {
   const packageCheckDirectory = mkdtempSync(join(tmpdir(), 'couch-release-check-'));
@@ -68,17 +78,19 @@ try {
   throw error;
 }
 
-try {
-  git(['add', manifestPath]);
-  git([
-    'commit',
-    '-m',
-    `chore: bump manifest version to ${version}\n\n${coAuthor}`
-  ], { stdio: 'inherit' });
-} catch (error) {
-  git(['restore', '--staged', manifestPath]);
-  writeFileSync(manifestPath, source);
-  throw error;
+if (bump !== 'current') {
+  try {
+    git(['add', manifestPath]);
+    git([
+      'commit',
+      '-m',
+      `chore: bump manifest version to ${version}\n\n${coAuthor}`
+    ], { stdio: 'inherit' });
+  } catch (error) {
+    git(['restore', '--staged', manifestPath]);
+    writeFileSync(manifestPath, source);
+    throw error;
+  }
 }
 
 git(['tag', '-a', tag, '-m', `Release ${tag}`]);
@@ -87,7 +99,7 @@ try {
   git(['push', remote, mainBranch, `refs/tags/${tag}`], { stdio: 'inherit' });
 } catch (error) {
   throw new Error(
-    `Release ${tag} was committed and tagged locally, but pushing failed. Retry with: git push ${remote} ${mainBranch} ${tag}`,
+    `Release ${tag} was tagged locally, but pushing failed. Retry with: git push ${remote} ${mainBranch} ${tag}`,
     { cause: error }
   );
 }
