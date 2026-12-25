@@ -34,3 +34,14 @@ describe('schema', () => {
     expect(await count('messages')).toBe(0);
   });
 });
+
+describe('name length', () => {
+  const room = (code: string, name: string) =>
+    db.query('insert into rooms (code, host_name) values ($1, $2)', [code, name]);
+
+  it('allows 1 to 15 characters', async () => {
+    await expect(room('name01', 'a'.repeat(15))).resolves.toBeDefined();
+    await expect(room('name02', 'a'.repeat(16))).rejects.toThrow();
+    await expect(room('name03', '   ')).rejects.toThrow();
+  });
+});

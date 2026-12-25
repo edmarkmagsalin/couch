@@ -47,7 +47,7 @@ export function Remote() {
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
-    const username = link.username || saved.username;
+    const username = (link.username || saved.username).slice(0, NAME_MAX_LENGTH).trim();
     const code = link.code || saved.code;
     if (username && code && (link.username || code === saved.code)) void enter(username, code);
   });

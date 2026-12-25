@@ -1,6 +1,7 @@
 import {
   checkPositions, connectPresence, connectRequests, connectTyping, currentPosition, fetchHistory, fetchJoinState, fetchPlayback,
-   joinRoom,  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
+  joinRoom, NAME_MAX_LENGTH,
+  followMessages, followPlayback, listUsernames, logMediaChange, logPlaybackAction, markSeen, measureClockOffset, publishVolume,
   REPLY_TIMEOUT_MS, scheduleStatusChecks, servePlayer, setPlayback, syncToFurthestBehind,
   type Membership, type Participant, type PlaybackState, type PositionSource, type Requests,
 } from '@couch/core';
@@ -255,7 +256,8 @@ async function checkRoom() {
   if (!saved) return;
   try {
     // Joining again posts no new message.
-    await saveRoom(await joinRoom(getClient(), saved.code, { username: saved.username, clientType: 'extension' }));
+    const username = saved.username.slice(0, NAME_MAX_LENGTH).trim();
+    await saveRoom(await joinRoom(getClient(), saved.code, { username, clientType: 'extension' }));
   } catch (error) {
     if ((error as { message?: string }).message === 'Room does not exist') await clearRoom();
   }
