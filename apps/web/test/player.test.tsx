@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pickFiles } from '../src/player/local-video';
+import { findSubtitles, nearbySubtitleLinks } from '../src/player/nearby-subtitles';
 import { offsetLabel, readSubtitles, shiftSubtitles } from '../src/player/subtitles';
 import { linkFromQuery, parseVideoLink } from '../src/player/video-link';
 import { restoreVolume, saveVolume } from '../src/player/volume';
@@ -54,6 +55,36 @@ describe('subtitles', () => {
 
   it('labels the offset', () => {
     expect([0, 0.5, -1].map(offsetLabel)).toEqual(['In sync', '+0.5s', '-1.0s']);
+  });
+});
+
+describe('subtitles beside a link', () => {
+  const video = 'https://a.test/v/film.mp4?key=1';
+  const cue = '00:00:01,000 --> 00:00:02,000\nHi';
+  const server = (files: Record<string, string>) =>
+    (async (url: string) =>
+      url in files ? new Response(files[url]) : new Response('', { status: 404 })) as typeof fetch;
+  const find = (request: typeof fetch) => findSubtitles(video, new AbortController().signal, request);
+
+  it('looks for the video’s name', () => {
+    expect(nearbySubtitleLinks(video)).toEqual([
+      'https://a.test/v/film.vtt?key=1',
+      'https://a.test/v/film.srt?key=1',
+    ]);
+    expect(nearbySubtitleLinks('https://a.test/watch')).toEqual([]);
+  });
+
+  it('takes the first real subtitle file', async () => {
+    const found = await find(server({
+      'https://a.test/v/film.vtt?key=1': '<html></html>',
+      'https://a.test/v/film.srt?key=1': cue,
+    }));
+    expect(found).toContain('WEBVTT');
+  });
+
+  it('stays quiet when there is none or the server blocks it', async () => {
+    expect(await find(server({}))).toBeNull();
+    expect(await find((async () => { throw new TypeError('blocked'); }) as typeof fetch)).toBeNull();
   });
 });
 

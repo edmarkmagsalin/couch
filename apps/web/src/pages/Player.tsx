@@ -2,6 +2,7 @@ import { Button, cn, Dropzone, Input, useFileDrop } from '@couch/ui';
 import { Captions, CaptionsOff, FolderOpen, Link, Play, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { pickFiles, VIDEO_ACCEPT } from '../player/local-video';
+import { findSubtitles } from '../player/nearby-subtitles';
 import { offsetLabel, readSubtitles, shiftSubtitles, SUBTITLE_ACCEPT } from '../player/subtitles';
 import { forgetQueryLink, linkFromQuery, parseVideoLink, type Source } from '../player/video-link';
 import { restoreVolume, saveVolume } from '../player/volume';
@@ -18,6 +19,7 @@ export function Player() {
   const subtitleInput = useRef<HTMLInputElement>(null);
   // Changes with the video, so a slow subtitle read can't land on the next one.
   const videoId = useRef(0);
+  const search = useRef<AbortController>(null);
 
   function removeSubtitles() {
     setSubtitles(null);
@@ -32,6 +34,8 @@ export function Player() {
       setNote('');
       return setError('Choose an SRT or VTT subtitle file with timed lines.');
     }
+    // A chosen file wins over one still being looked for.
+    search.current?.abort();
     setError('');
     setNote('Subtitles loaded. Turn captions on or off in the video controls.');
     setSubtitles({ vtt, offset: 0 });
@@ -85,6 +89,18 @@ export function Player() {
     return () => {
       if (video.kind === 'LOCAL') URL.revokeObjectURL(video.url);
     };
+  }, [video]);
+
+  useEffect(() => {
+    if (video?.kind !== 'LINK') return;
+    const controller = new AbortController();
+    search.current = controller;
+    void findSubtitles(video.url, controller.signal).then((vtt) => {
+      if (!vtt || controller.signal.aborted) return;
+      setSubtitles({ vtt, offset: 0 });
+      setNote('Found subtitles next to this video.');
+    });
+    return () => controller.abort();
   }, [video]);
 
   useEffect(() => {
