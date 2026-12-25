@@ -3,5 +3,6 @@
   "framework": null,
   "buildCommand": "pnpm --filter @couch/web build",
   "outputDirectory": "apps/web/dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "crons": [{ "path": "/api/keepalive", "schedule": "0 3 * * *" }]
 }

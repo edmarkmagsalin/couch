@@ -30,6 +30,16 @@ beforeAll(async () => {
 });
 
 describe('access', () => {
+  it('lets the daily keepalive run without signing in, and nothing else', async () => {
+    await db.exec('set role anon');
+    try {
+      expect((await db.query('select keepalive() as ok')).rows).toEqual([{ ok: true }]);
+      await expect(db.query('select * from rooms')).rejects.toThrow('permission denied');
+    } finally {
+      await db.exec('reset role');
+    }
+  });
+
   it('lets members chat and read', async () => {
     await send(ANA, 'Ana', 'm1');
     expect((await as(BEN, "select * from messages where sender <> 'System'")).rows).toHaveLength(1);
