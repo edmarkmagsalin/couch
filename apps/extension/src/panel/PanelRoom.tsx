@@ -10,6 +10,7 @@ import { PanelChat } from './PanelChat';
 import { inviteCode, inviteLink, remoteLink } from './remote-link';
 import { RoomQr } from './RoomQr';
 import type { Unread } from './unread';
+import { UserList } from './UserList';
 
 const NOTE_MS = 3_000;
 
@@ -107,7 +108,6 @@ export function PanelRoom({ wide, hidden, onUnread }: {
 
   // A status left over from another room says nothing about this one.
   const live = status?.code === room.code ? status : null;
-  const names = live?.online.map((user) => (user === live.host ? `${user} (host)` : user)).join(', ');
 
   // `null` until there is a web address to open.
   const link = remoteLink(import.meta.env.VITE_WEB_URL, room.username, room.code);
@@ -117,9 +117,11 @@ export function PanelRoom({ wide, hidden, onUnread }: {
       <div className={cn('flex flex-wrap items-center gap-2 p-2', wide ? 'w-52 shrink-0 content-start overflow-auto border-r' : 'border-b')}>
         <div className={cn('min-w-0', wide ? 'basis-full' : 'flex-1')}>
           <h1 className="font-semibold">Room {room.code}</h1>
-          <output className="block text-sm break-words text-muted-foreground">
-            {live?.problem || names || 'Connecting...'}
-          </output>
+          {live && !live.problem && live.online.length ? (
+            <UserList users={live.online} host={live.host} />
+          ) : (
+            <output className="block text-sm break-words text-muted-foreground">{live?.problem || 'Connecting...'}</output>
+          )}
         </div>
         <Button
           variant="glass" size="icon" className="size-8" aria-label="Copy room code" title="Copy room code"
