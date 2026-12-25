@@ -1,6 +1,0 @@
-services:
-  - type: web
-    name: couch-remote
-    runtime: static
-    buildCommand: pnpm remote:build
-    staticPublishPath: ./remote/dist
