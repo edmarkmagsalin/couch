@@ -22,7 +22,9 @@ export function withCleared(cleared: Cleared, code: string, time: number): Clear
 
 export const after = (messages: ChatMessage[], time: number) => messages.filter((message) => message.time > time);
 
-/** Clearing hides messages on this device only. Undo lasts until the page changes. */
+const UNDO_MS = 6_000;
+
+/** Clearing hides messages on this device only. Undo is offered for a few seconds. */
 export function useCleared(code: string) {
   // `null` while being read, so cleared messages don't flash up.
   const [cleared, setCleared] = useState<Cleared | null>(null);
@@ -36,6 +38,12 @@ export function useCleared(code: string) {
     void chrome.storage.local.get(KEY).then((stored) => setCleared(parseCleared(stored[KEY])));
     return () => chrome.storage.local.onChanged.removeListener(follow);
   }, []);
+
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
   const save = (time: number) => {
     const next = withCleared(cleared ?? {}, code, time);

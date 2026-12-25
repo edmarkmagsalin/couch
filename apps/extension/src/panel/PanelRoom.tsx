@@ -11,6 +11,8 @@ import { inviteCode, inviteLink, remoteLink } from './remote-link';
 import { RoomQr } from './RoomQr';
 import type { Unread } from './unread';
 
+const NOTE_MS = 3_000;
+
 /** The lobby, or the room this browser is in. Follows changes made in other tabs too. */
 export function PanelRoom({ wide, hidden, onUnread }: {
   wide: boolean;
@@ -23,10 +25,17 @@ export function PanelRoom({ wide, hidden, onUnread }: {
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [note, setNote] = useState('');
+  // An object, so the same note twice starts its time again.
+  const [note, setNote] = useState({ text: '' });
   const [qr, setQr] = useState(false);
   const [latest, setLatest] = useState(0);
   const cleared = useCleared(room?.code ?? '');
+
+  useEffect(() => {
+    if (!note.text) return;
+    const timer = setTimeout(() => setNote({ text: '' }), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
 
   useEffect(() => {
     const load = async () => {
@@ -52,7 +61,7 @@ export function PanelRoom({ wide, hidden, onUnread }: {
   async function ask(request: PanelRequest) {
     setBusy(true);
     setError('');
-    setNote('');
+    setNote({ text: '' });
     setQr(false);
     try {
       const reply: PanelReply = await chrome.runtime.sendMessage(request);
@@ -67,18 +76,18 @@ export function PanelRoom({ wide, hidden, onUnread }: {
   async function copyCode(code: string) {
     try {
       await navigator.clipboard.writeText(code);
-      setNote('Room code copied.');
+      setNote({ text: 'Room code copied.' });
     } catch {
-      setNote(`Couldn’t copy. Share the code ${code}.`);
+      setNote({ text: `Couldn’t copy. Share the code ${code}.` });
     }
   }
 
   async function copyInvite(code: string) {
     try {
       await navigator.clipboard.writeText(inviteLink(location.href, code));
-      setNote('Room invite link copied.');
+      setNote({ text: 'Room invite link copied.' });
     } catch {
-      setNote(`Couldn’t copy. Share the code ${code}.`);
+      setNote({ text: `Couldn’t copy. Share the code ${code}.` });
     }
   }
 
@@ -138,19 +147,25 @@ export function PanelRoom({ wide, hidden, onUnread }: {
         </Button>
         {qr && link && <RoomQr link={link} username={room.username} onClose={() => setQr(false)} />}
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <output className="px-3 pt-2 text-sm text-muted-foreground">{error || note}</output>
-        {cleared.canUndo && (
-          <div className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
-            <output className="flex-1">Chat cleared on this device.</output>
-            <Button variant="glass" onClick={cleared.undo}>Undo</Button>
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        {error && <output className="px-3 pt-2 text-sm text-destructive">{error}</output>}
+        {/* Floats over the chat, so it takes none of its height. */}
+        {(note.text || cleared.canUndo) && (
+          <div className="absolute inset-x-2 top-1 z-10 flex flex-col gap-2 rounded-lg border bg-background p-2 text-sm shadow-lg">
+            {note.text && <output>{note.text}</output>}
+            {cleared.canUndo && (
+              <div className="flex items-center gap-2">
+                <output className="flex-1">Chat cleared on this device.</output>
+                <Button variant="glass" onClick={cleared.undo}>Undo</Button>
+              </div>
+            )}
           </div>
         )}
         <PanelChat
           key={room.code} room={room} since={cleared.since} hidden={hidden} onUnread={onUnread} onLatest={setLatest}
           onRemote={() => {
             setQr(!!link);
-            setNote(link ? '' : 'Remote isn’t set up yet.');
+            setNote({ text: link ? '' : 'Remote isn’t set up yet.' });
           }}
         />
       </div>
