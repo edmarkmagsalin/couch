@@ -37,6 +37,15 @@ GOOD TO KNOW
 • Some video players, such as those inside embedded frames, may not work.
 • Anyone with the room code can join, so share it carefully. Chat is not end-to-end encrypted.
 
+Video in the screenshots: Big Buck Bunny © Blender Foundation, peach.blender.org, CC BY 3.0.
+
+### Images
+
+Upload from `store/images`, in this order:
+
+- **Screenshots:** `screenshot-1.png` to `screenshot-5.png` (1280×800, framed). `plain/` has the same five without a frame.
+- **Small promo tile:** `promo-small-440x280.png`
+
 ## Privacy practices tab
 
 ### Single purpose
