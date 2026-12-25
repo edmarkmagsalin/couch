@@ -1,20 +1,59 @@
 import { describe, expect, it } from 'vitest';
-import { pickVideo } from '../src/player/local-video';
+import { pickFiles } from '../src/player/local-video';
+import { offsetLabel, readSubtitles, shiftSubtitles } from '../src/player/subtitles';
 import { linkFromQuery, parseVideoLink } from '../src/player/video-link';
 import { restoreVolume, saveVolume } from '../src/player/volume';
 
 const file = (name: string, type = '') => new File([''], name, { type });
 
-describe('choosing a video', () => {
+describe('choosing files', () => {
   it('accepts a video, with or without a type', () => {
-    expect(pickVideo([file('a.mp4', 'video/mp4')])).toHaveProperty('file');
-    expect(pickVideo([file('a.MKV')])).toHaveProperty('file');
+    expect(pickFiles([file('a.mp4', 'video/mp4')])).toHaveProperty('video');
+    expect(pickFiles([file('a.MKV')])).toHaveProperty('video');
+  });
+
+  it('accepts subtitles, alone or with a video', () => {
+    expect(pickFiles([file('a.SRT')])).toHaveProperty('subtitle.name', 'a.SRT');
+    const both = pickFiles([file('a.vtt'), file('a.mp4')]);
+    expect(both).toHaveProperty('video.name', 'a.mp4');
+    expect(both).toHaveProperty('subtitle.name', 'a.vtt');
   });
 
   it('explains what can’t be opened', () => {
-    expect(pickVideo([])).toBeNull();
-    expect(pickVideo([file('a.txt', 'text/plain')])).toHaveProperty('error');
-    expect(pickVideo([file('a.mp4'), file('b.mp4')])).toHaveProperty('error');
+    expect(pickFiles([])).toBeNull();
+    expect(pickFiles([file('a.txt', 'text/plain')])).toHaveProperty('error');
+    expect(pickFiles([file('a.mp4'), file('b.mp4')])).toHaveProperty('error');
+    expect(pickFiles([file('a.srt'), file('b.srt')])).toHaveProperty('error');
+  });
+});
+
+describe('subtitles', () => {
+  const srt = '1\r\n00:00:01,500 --> 00:00:03,000\r\nMeet at 00:00:01,500\r\n';
+  const read = (text: string) => readSubtitles(new File([text], 'a.srt'));
+
+  it('turns SRT into WebVTT, leaving the dialogue alone', async () => {
+    expect(shiftSubtitles((await read(srt))!, 0)).toBe(
+      'WEBVTT\n\n1\n00:00:01.500 --> 00:00:03.000\nMeet at 00:00:01,500\n',
+    );
+  });
+
+  it('moves cues, never before the start', () => {
+    const vtt = 'WEBVTT\n\n00:01.000 --> 00:03.000 line:0\nHi';
+    expect(shiftSubtitles(vtt, 0.5)).toContain('00:00:01.500 --> 00:00:03.500 line:0');
+    expect(shiftSubtitles(vtt, -2)).toContain('00:00:00.000 --> 00:00:01.000');
+  });
+
+  it('reads files that aren’t UTF-8', async () => {
+    const bytes = new Uint8Array([...new TextEncoder().encode('00:00:01,000 --> 00:00:02,000\nCaf'), 0xe9]);
+    expect(await readSubtitles(new File([bytes], 'a.srt'))).toContain('Café');
+  });
+
+  it('refuses a file without timed lines', async () => {
+    expect(await read('just words')).toBeNull();
+  });
+
+  it('labels the offset', () => {
+    expect([0, 0.5, -1].map(offsetLabel)).toEqual(['In sync', '+0.5s', '-1.0s']);
   });
 });
 

@@ -1,7 +1,8 @@
 import { Button, cn, Dropzone, Input, useFileDrop } from '@couch/ui';
-import { FolderOpen, Link, Play, Upload, X } from 'lucide-react';
+import { Captions, CaptionsOff, FolderOpen, Link, Play, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { pickVideo, VIDEO_ACCEPT } from '../player/local-video';
+import { pickFiles, VIDEO_ACCEPT } from '../player/local-video';
+import { offsetLabel, readSubtitles, shiftSubtitles, SUBTITLE_ACCEPT } from '../player/subtitles';
 import { forgetQueryLink, linkFromQuery, parseVideoLink, type Source } from '../player/video-link';
 import { restoreVolume, saveVolume } from '../player/volume';
 
@@ -11,10 +12,37 @@ export function Player() {
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState(linked && 'error' in linked ? linked.error : '');
   const [note, setNote] = useState('');
+  const [subtitles, setSubtitles] = useState<{ vtt: string; offset: number } | null>(null);
+  const [track, setTrack] = useState('');
   const element = useRef<HTMLVideoElement>(null);
+  const subtitleInput = useRef<HTMLInputElement>(null);
+  // Changes with the video, so a slow subtitle read can't land on the next one.
+  const videoId = useRef(0);
+
+  function removeSubtitles() {
+    setSubtitles(null);
+    setNote('');
+  }
+
+  async function addSubtitles(file: File) {
+    const id = videoId.current;
+    const vtt = await readSubtitles(file).catch(() => null);
+    if (id !== videoId.current) return;
+    if (!vtt) {
+      setNote('');
+      return setError('Choose an SRT or VTT subtitle file with timed lines.');
+    }
+    setError('');
+    setNote('Subtitles loaded. Turn captions on or off in the video controls.');
+    setSubtitles({ vtt, offset: 0 });
+  }
+
+  const shift = (by: number) => setSubtitles((current) => current && { ...current, offset: current.offset + by });
 
   function show(next: Source) {
     forgetQueryLink();
+    videoId.current++;
+    setSubtitles(null);
     setError('');
     setNote('');
     setBlocked(false);
@@ -22,14 +50,19 @@ export function Player() {
   }
 
   function open(files: File[]) {
-    const picked = pickVideo(files);
+    const picked = pickFiles(files);
     if (!picked) return;
     // A wrong file leaves the current video playing.
-    if ('error' in picked) {
+    const problem = 'error' in picked ? picked.error
+      : !picked.video && !video ? 'Load a video before adding its subtitles.' : '';
+    if (problem || 'error' in picked) {
       setNote('');
-      return setError(picked.error);
+      return setError(problem);
     }
-    show({ url: URL.createObjectURL(picked.file), name: picked.file.name, kind: 'LOCAL' });
+    if (picked.video) {
+      show({ url: URL.createObjectURL(picked.video), name: picked.video.name, kind: 'LOCAL' });
+    }
+    if (picked.subtitle) void addSubtitles(picked.subtitle);
   }
 
   function load(text: string) {
@@ -54,11 +87,31 @@ export function Player() {
     };
   }, [video]);
 
+  useEffect(() => {
+    if (!subtitles) return;
+    const url = URL.createObjectURL(
+      new Blob([shiftSubtitles(subtitles.vtt, subtitles.offset)], { type: 'text/vtt' }),
+    );
+    setTrack(url);
+    return () => {
+      setTrack('');
+      URL.revokeObjectURL(url);
+    };
+  }, [subtitles]);
+
+  // `default` alone doesn't turn on a track added after the video has loaded.
+  useEffect(() => {
+    const added = element.current?.textTracks[0];
+    if (track && added) added.mode = 'showing';
+  }, [track]);
+
   function close() {
     forgetQueryLink();
+    videoId.current++;
+    setSubtitles(null);
     setVideo(null);
     setError('');
-    setNote('Video removed.');
+    setNote(subtitles ? 'Video and subtitles removed.' : 'Video removed.');
   }
 
   return (
@@ -77,7 +130,9 @@ export function Player() {
               onError={() => setError(video.kind === 'LINK'
                 ? 'This video can’t be played. Check that the link goes straight to a video file your browser supports.'
                 : 'This video can’t be played. Support depends on your browser and the file’s codecs.')}
-            />
+            >
+              {track && <track key={track} kind="subtitles" label="Subtitles" src={track} default />}
+            </video>
             {blocked && (
               <Button className="absolute inset-0 m-auto h-11 w-max rounded-full px-5" onClick={() => void element.current?.play()}>
                 <Play aria-hidden="true" />Press to play
@@ -89,9 +144,38 @@ export function Player() {
               <span className="mr-2 rounded-full border px-2.5 py-0.5 text-xs font-bold">{video.kind}</span>
               {video.name}
             </p>
-            <Button variant="glass" className="rounded-full" onClick={close}>
-              <X aria-hidden="true" />Close video
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {subtitles ? (
+                <>
+                  <Button variant="glass" className="rounded-full" aria-label="Show subtitles earlier" onClick={() => shift(-0.5)}>
+                    -0.5s
+                  </Button>
+                  <output className="min-w-16 text-center text-sm">{offsetLabel(subtitles.offset)}</output>
+                  <Button variant="glass" className="rounded-full" aria-label="Show subtitles later" onClick={() => shift(0.5)}>
+                    +0.5s
+                  </Button>
+                  <Button variant="glass" className="rounded-full" onClick={removeSubtitles}>
+                    <CaptionsOff aria-hidden="true" />Remove subtitles
+                  </Button>
+                </>
+              ) : (
+                <Button variant="glass" className="rounded-full" onClick={() => subtitleInput.current?.click()}>
+                  <Captions aria-hidden="true" />Add subtitles
+                </Button>
+              )}
+              <input
+                ref={subtitleInput} type="file" accept={SUBTITLE_ACCEPT} hidden
+                onChange={(event) => {
+                  const [file] = event.target.files ?? [];
+                  if (file) void addSubtitles(file);
+                  // So choosing the same file again still counts as a change.
+                  event.target.value = '';
+                }}
+              />
+              <Button variant="glass" className="rounded-full" onClick={close}>
+                <X aria-hidden="true" />Close video
+              </Button>
+            </div>
           </div>
         </section>
       ) : (
@@ -102,7 +186,7 @@ export function Player() {
           >
             <Upload aria-hidden="true" className="size-12 text-primary" />
             <h1 className="text-3xl font-bold tracking-tight">Drop a video here</h1>
-            <p className="text-muted-foreground">MP4, WebM or MKV.</p>
+            <p className="text-muted-foreground">Or drop a video and its subtitle file together. MP4, WebM or MKV.</p>
           </Dropzone>
           <form
             className="flex gap-2"
