@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { forgetLast, readLast, savedSubtitles, saveLast } from '../src/player/last-video';
 import { pickFiles } from '../src/player/local-video';
 import { findSubtitles, nearbySubtitleLinks } from '../src/player/nearby-subtitles';
 import { offsetLabel, readSubtitles, shiftSubtitles } from '../src/player/subtitles';
@@ -85,6 +86,41 @@ describe('subtitles beside a link', () => {
   it('stays quiet when there is none or the server blocks it', async () => {
     expect(await find(server({}))).toBeNull();
     expect(await find((async () => { throw new TypeError('blocked'); }) as typeof fetch)).toBeNull();
+  });
+});
+
+describe('last video', () => {
+  const storage = () => {
+    let value: string | null = null;
+    return {
+      getItem: () => value,
+      setItem: (_: string, next: string) => { value = next; },
+      removeItem: () => { value = null; },
+    };
+  };
+  const local = { url: 'blob:1', name: 'a.mp4', kind: 'LOCAL' as const };
+  const link = { url: 'https://a.test/a.mp4', name: 'a.mp4', kind: 'LINK' as const };
+  const subtitles = { vtt: 'WEBVTT', offset: 0.5 };
+
+  it('keeps a link and its subtitles until forgotten', () => {
+    const saved = storage();
+    saveLast(link, subtitles, saved);
+    expect(savedSubtitles(readLast(saved), link)).toEqual(subtitles);
+    forgetLast(saved);
+    expect(readLast(saved)).toBeNull();
+  });
+
+  it('matches a local file by name, never a link with that name', () => {
+    const saved = storage();
+    saveLast(local, subtitles, saved);
+    expect(savedSubtitles(readLast(saved), { ...local, url: 'blob:2' })).toEqual(subtitles);
+    expect(savedSubtitles(readLast(saved), { ...local, name: 'b.mp4' })).toBeNull();
+    expect(savedSubtitles(readLast(saved), link)).toBeNull();
+  });
+
+  it('ignores a broken value', () => {
+    expect(readLast({ ...storage(), getItem: () => '{' })).toBeNull();
+    expect(readLast({ ...storage(), getItem: () => '{"name":1}' })).toBeNull();
   });
 });
 

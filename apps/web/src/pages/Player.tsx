@@ -1,6 +1,7 @@
 import { Button, cn, Dropzone, Input, useFileDrop } from '@couch/ui';
-import { Captions, CaptionsOff, FolderOpen, Link, Play, Upload, X } from 'lucide-react';
+import { Captions, CaptionsOff, FolderOpen, History, Link, Play, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { forgetLast, readLast, savedSubtitles, saveLast, type Subtitles } from '../player/last-video';
 import { pickFiles, VIDEO_ACCEPT } from '../player/local-video';
 import { findSubtitles } from '../player/nearby-subtitles';
 import { offsetLabel, readSubtitles, shiftSubtitles, SUBTITLE_ACCEPT } from '../player/subtitles';
@@ -13,13 +14,17 @@ export function Player() {
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState(linked && 'error' in linked ? linked.error : '');
   const [note, setNote] = useState('');
-  const [subtitles, setSubtitles] = useState<{ vtt: string; offset: number } | null>(null);
+  const [subtitles, setSubtitles] = useState<Subtitles | null>(() => video && savedSubtitles(readLast(), video));
   const [track, setTrack] = useState('');
   const element = useRef<HTMLVideoElement>(null);
   const subtitleInput = useRef<HTMLInputElement>(null);
   // Changes with the video, so a slow subtitle read can't land on the next one.
   const videoId = useRef(0);
   const search = useRef<AbortController>(null);
+  // Restored subtitles keep their timing, so none are looked for.
+  const restored = useRef(subtitles !== null);
+  const restoreInput = useRef<HTMLInputElement>(null);
+  const last = video ? null : readLast();
 
   function removeSubtitles() {
     setSubtitles(null);
@@ -46,7 +51,9 @@ export function Player() {
   function show(next: Source) {
     forgetQueryLink();
     videoId.current++;
-    setSubtitles(null);
+    const saved = savedSubtitles(readLast(), next);
+    restored.current = saved !== null;
+    setSubtitles(saved);
     setError('');
     setNote('');
     setBlocked(false);
@@ -92,7 +99,7 @@ export function Player() {
   }, [video]);
 
   useEffect(() => {
-    if (video?.kind !== 'LINK') return;
+    if (video?.kind !== 'LINK' || restored.current) return;
     const controller = new AbortController();
     search.current = controller;
     void findSubtitles(video.url, controller.signal).then((vtt) => {
@@ -102,6 +109,10 @@ export function Player() {
     });
     return () => controller.abort();
   }, [video]);
+
+  useEffect(() => {
+    if (video) saveLast(video, subtitles);
+  }, [video, subtitles]);
 
   useEffect(() => {
     if (!subtitles) return;
@@ -124,6 +135,7 @@ export function Player() {
   function close() {
     forgetQueryLink();
     videoId.current++;
+    forgetLast();
     setSubtitles(null);
     setVideo(null);
     setError('');
@@ -199,6 +211,24 @@ export function Player() {
           <Dropzone
             accept={VIDEO_ACCEPT} dragging={dragging} onFiles={open}
             buttonLabel={<><FolderOpen aria-hidden="true" />Choose video</>}
+            actions={last && (
+              <>
+                <Button
+                  variant="glass" className="h-11 max-w-full rounded-full px-5"
+                  onClick={() => (last.url ? load(last.url) : restoreInput.current?.click())}
+                >
+                  <History aria-hidden="true" />
+                  <span className="truncate">Restore {last.name}</span>
+                </Button>
+                <input
+                  ref={restoreInput} type="file" accept={VIDEO_ACCEPT} hidden
+                  onChange={(event) => {
+                    open([...(event.target.files ?? [])]);
+                    event.target.value = '';
+                  }}
+                />
+              </>
+            )}
           >
             <Upload aria-hidden="true" className="size-12 text-primary" />
             <h1 className="text-3xl font-bold tracking-tight">Drop a video here</h1>
@@ -223,7 +253,7 @@ export function Player() {
       )}
       <output className="text-destructive empty:hidden">{error}</output>
       <output className="text-muted-foreground empty:hidden">{note}</output>
-      {video?.kind !== 'LINK' && <p className="text-muted-foreground">Your video stays on your device.</p>}
+      {video?.kind !== 'LINK' && <p className="text-muted-foreground">Your video stays on your device. Couch only remembers it here, so you can restore it.</p>}
     </div>
   );
 }

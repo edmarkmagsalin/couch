@@ -46,9 +46,11 @@ type DropzoneProps = {
   /** From `useFileDrop`, which also handles the drop. */
   dragging: boolean;
   children?: ReactNode;
+  /** Shown under the choose button. */
+  actions?: ReactNode;
 };
 
-export function Dropzone({ accept, buttonLabel, onFiles, dragging, children }: DropzoneProps) {
+export function Dropzone({ accept, buttonLabel, onFiles, dragging, children, actions }: DropzoneProps) {
   const input = useRef<HTMLInputElement>(null);
 
   return (
@@ -62,6 +64,7 @@ export function Dropzone({ accept, buttonLabel, onFiles, dragging, children }: D
       <Button className="h-11 rounded-full px-5" onClick={() => input.current?.click()}>
         {buttonLabel}
       </Button>
+      {actions}
       <input
         ref={input} type="file" accept={accept} hidden
         onChange={(event) => {
