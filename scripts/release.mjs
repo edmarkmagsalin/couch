@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const manifestPath = 'chrome-extension/manifest.json';
+const manifestPath = 'apps/extension/public/manifest.json';
 const remote = 'couch';
 const mainBranch = 'main';
 const coAuthor = 'Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
