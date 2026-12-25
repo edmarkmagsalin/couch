@@ -33,10 +33,10 @@ To run the remote locally, run `pnpm remote:dev` and open `http://localhost:4173
 
 ## Links
 
-- Home page: https://edmarkmagsalin.github.io/couch/
+- Home page: https://couch.salikop.com/
 - GitHub repository: https://github.com/edmarkmagsalin/couch
 - Releases: https://github.com/edmarkmagsalin/couch/releases
-- Privacy policy: https://edmarkmagsalin.github.io/couch/privacy/
+- Privacy policy: https://couch.salikop.com/privacy
 
 ## Install from a GitHub release
 
