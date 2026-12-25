@@ -8,3 +8,4 @@ export * from './theme-toggle';
 export * from './components/slider';
 export * from './messages';
 export * from './chat';
+export * from './dropzone';

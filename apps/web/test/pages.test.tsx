@@ -19,7 +19,8 @@ describe('pages', () => {
     expect(render('/privacy/')).toContain('What Couch handles');
     expect(render('/terms')).toContain('No warranty');
     expect(render('/remote')).toContain('Create room');
-    expect(render('/player')).toContain('ready yet');
+    expect(render('/player')).toContain('Drop a video here');
+    expect(render('/nope')).toContain('ready yet');
   });
 
   it.each(['/', '/privacy', '/terms'])('hides every player and remote link on %s', (path) => {

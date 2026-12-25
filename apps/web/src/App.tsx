@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { SiteFooter } from './components/SiteFooter';
 import { SiteHeader } from './components/SiteHeader';
 import { Home } from './pages/Home';
+import { Player } from './pages/Player';
 import { Privacy } from './pages/Privacy';
 import { Remote } from './pages/Remote';
 import { Terms } from './pages/Terms';
@@ -12,6 +13,7 @@ function NotReady() {
 
 const pages = {
   '/': { title: 'Watch together', Page: Home, wide: true },
+  '/player': { title: 'Player', Page: Player, wide: true },
   '/privacy': { title: 'Privacy policy', Page: Privacy, wide: true },
   '/remote': { title: 'Remote', Page: Remote },
   '/terms': { title: 'Terms of use', Page: Terms, wide: true },
