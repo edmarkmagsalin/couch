@@ -1,4 +1,4 @@
-import { THEME_STORAGE_KEY, type ThemeStorage, type ThemeTarget } from '@couch/ui';
+import { THEME_STORAGE_KEY, type Theme, type ThemeStorage, type ThemeTarget } from '@couch/ui';
 
 /**
  * The theme choice in `chrome.storage`, so it is the same on every website and
@@ -7,12 +7,13 @@ import { THEME_STORAGE_KEY, type ThemeStorage, type ThemeTarget } from '@couch/u
 export async function connectTheme(target: ThemeTarget) {
   let saved: string | null = null;
   const use = (value: unknown) => {
-    if (value !== 'light' && value !== 'dark') return;
-    saved = value;
-    target.dataset.theme = value;
+    saved = value === 'light' || value === 'dark' ? value : null;
+    // With no choice saved, CSS follows the system.
+    if (saved) target.dataset.theme = saved;
+    else delete target.dataset.theme;
   };
   const follow = (changes: Record<string, chrome.storage.StorageChange>) => {
-    use(changes[THEME_STORAGE_KEY]?.newValue);
+    if (THEME_STORAGE_KEY in changes) use(changes[THEME_STORAGE_KEY]!.newValue);
   };
   chrome.storage.local.onChanged.addListener(follow);
   use((await chrome.storage.local.get(THEME_STORAGE_KEY))[THEME_STORAGE_KEY]);
@@ -24,5 +25,11 @@ export async function connectTheme(target: ThemeTarget) {
       void chrome.storage.local.set({ [key]: value });
     },
   };
-  return { storage, stop: () => chrome.storage.local.onChanged.removeListener(follow) };
+  /** `null` follows the system. */
+  const choose = (theme: Theme | null) => {
+    use(theme);
+    if (theme) void chrome.storage.local.set({ [THEME_STORAGE_KEY]: theme });
+    else void chrome.storage.local.remove(THEME_STORAGE_KEY);
+  };
+  return { storage, choose, stop: () => chrome.storage.local.onChanged.removeListener(follow) };
 }

@@ -1,4 +1,4 @@
-import { Button, cn, Slider, ThemeToggle, type ThemeStorage, type ThemeTarget } from '@couch/ui';
+import { Button, cn, type Theme, type ThemeTarget } from '@couch/ui';
 import { PanelLeft, PanelRight, PictureInPicture2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Bubble } from './Bubble';
@@ -6,9 +6,10 @@ import { DOCKS, useDock, type Dock } from './dock';
 import { startDrag, type Drag } from './drag';
 import { PanelRoom } from './PanelRoom';
 import { ResizeGrip } from './ResizeGrip';
+import { Settings } from './Settings';
 import { isToggleShortcut } from './shortcut';
 import { ShrinkPage } from './ShrinkPage';
-import { HANDLES, MIN_OPACITY, fit, place } from './size';
+import { HANDLES, fit, place } from './size';
 import { NONE_UNREAD } from './unread';
 import { useSize } from './useSize';
 
@@ -20,7 +21,7 @@ const PLACES: Record<Dock, { label: string; icon: typeof X; className: string }>
 
 interface PanelProps {
   host: ThemeTarget;
-  storage: ThemeStorage;
+  setTheme: (theme: Theme | null) => void;
   /** Where the toolbar icon asks a hidden panel to show. */
   events: EventTarget;
   startHidden: boolean;
@@ -28,7 +29,7 @@ interface PanelProps {
 }
 
 /** The panel’s frame. */
-export function Panel({ host, storage, events, startHidden, onHidden }: PanelProps) {
+export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelProps) {
   const [savedDock, choose] = useDock();
   const { size, screen, preview, save } = useSize();
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -88,7 +89,7 @@ export function Panel({ host, storage, events, startHidden, onHidden }: PanelPro
         <div aria-hidden="true" className="backdrop-glow" />
         <header
           // More room when floating, so the corner handles clear the buttons.
-          className={cn('flex cursor-move touch-none items-center gap-1 border-b p-2 select-none', dock === 'float' && 'p-3')}
+          className={cn('relative z-20 flex cursor-move touch-none items-center gap-1 border-b p-2 select-none', dock === 'float' && 'p-3')}
           onPointerDown={(event) => startDrag(event, { dock: savedDock, size, screen, onMove: setDrag, onEnd: drop })}
         >
           <strong className="flex-1 text-xl text-primary">couch</strong>
@@ -103,21 +104,14 @@ export function Panel({ host, storage, events, startHidden, onHidden }: PanelPro
               </Button>
             );
           })}
-          <ThemeToggle target={host} storage={storage} className="size-8" />
+          <Settings
+            host={host} setTheme={setTheme} opacity={dock === 'float' ? size.opacity : undefined}
+            onOpacity={(opacity) => save({ ...size, opacity })}
+          />
           <Button variant="ghost" size="icon" className="size-8" aria-label="Hide panel" title="Hide panel (Alt+Shift+C)" onClick={() => setHidden(true)}>
             <X aria-hidden="true" />
           </Button>
         </header>
-        {dock === 'float' && (
-          <label className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
-            Opacity
-            <Slider
-              className="h-8 min-w-0 flex-1" min={MIN_OPACITY} max={100} step={5} value={size.opacity}
-              // Saved as it changes: keyboards and screen readers have no "drop".
-              onChange={(event) => save({ ...size, opacity: Number(event.target.value) })}
-            />
-          </label>
-        )}
         <PanelRoom wide={shown.width > 560} hidden={hidden} onUnread={setUnread} />
         {/* Last, so it isn't the first thing the keyboard reaches. */}
         {(dock === 'float' ? HANDLES : [undefined]).map((handle) => (

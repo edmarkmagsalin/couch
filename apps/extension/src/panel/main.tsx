@@ -73,7 +73,7 @@ async function open() {
     remember(true, hidden);
   };
   root.render(
-    <Panel host={host} storage={theme.storage} events={host} startHidden={startHidden} onHidden={onHidden} />,
+    <Panel host={host} setTheme={theme.choose} events={host} startHidden={startHidden} onHidden={onHidden} />,
   );
 }
 
