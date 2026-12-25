@@ -1,3 +1,5 @@
+import type { Track } from './embedded-subtitles';
+
 /** A file the browser can reopen later. Only Chromium has these so far. */
 export type VideoHandle = {
   kind: 'file' | 'directory';
@@ -6,7 +8,12 @@ export type VideoHandle = {
   requestPermission?(descriptor: { mode: 'read' }): Promise<PermissionState>;
 };
 
-export type Subtitles = { vtt: string; offset: number };
+export type Subtitles = {
+  vtt: string;
+  offset: number;
+  /** Set when read from inside the video, so another of its tracks can be picked. */
+  embedded?: { tracks: Track[]; index: number };
+};
 
 export type FileDetails = { size: number; modified: number; handle?: VideoHandle };
 

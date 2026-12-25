@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  parseTracks, pickTrack, readEmbeddedSubtitles, stageLabel, textTracks, type Engine,
+  parseTracks, pickTrack, readEmbeddedSubtitles, stageLabel, textTracks, trackLabels, type Engine,
 } from '../src/player/embedded-subtitles';
 
 const log = `Input #0, matroska,webm, from '/input/video.mkv':
@@ -51,6 +51,17 @@ describe('status text', () => {
     for (const unknown of [undefined, 'und', '??']) {
       expect(stageLabel('reading', track(unknown))).toBe('Reading the subtitles…');
     }
+  });
+});
+
+describe('track labels', () => {
+  it('uses the language and title, and tells repeats apart', () => {
+    const track = (language?: string, title?: string) => ({ index: 1, codec: 'subrip', language, title, isDefault: false });
+    expect(trackLabels([
+      track('eng'), track('eng', 'SDH'), track('eng', 'English forced'), track(undefined, 'Signs'),
+    ])).toEqual(['English', 'English – SDH', 'English forced', 'Signs']);
+    expect(trackLabels([track('spa'), track('spa'), track()]))
+      .toEqual(['Spanish (track 1)', 'Spanish (track 2)', 'Unnamed']);
   });
 });
 

@@ -4,7 +4,7 @@ import '@videojs/react/video/skin.css';
 import { Captions, CaptionsOff, FolderOpen, History, Link, LoaderCircle, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { readEmbeddedSubtitles, stageLabel } from '../player/embedded-subtitles';
+import { readEmbeddedSubtitles, stageLabel, trackLabels } from '../player/embedded-subtitles';
 import { createFfmpegEngine } from '../player/ffmpeg-engine';
 import {
   forgetLast, readLast, sameVideo, saveLast, type LastVideo, type Subtitles, type VideoHandle,
@@ -31,6 +31,10 @@ export function Player() {
   // What is being done with the subtitles inside the video, while it is.
   const [reading, setReading] = useState('');
   const extraction = useRef<AbortController>(null);
+  // Kept to read another track from it.
+  const localFile = useRef<File>(null);
+  // The track being switched to, so the picker doesn't jump back meanwhile.
+  const [wanted, setWanted] = useState<number | null>(null);
   const element = useRef<HTMLVideoElement>(null);
   const subtitleInput = useRef<HTMLInputElement>(null);
   // Changes with the video, so a slow subtitle read can't land on the next one.
@@ -53,9 +57,11 @@ export function Player() {
   function stopReading() {
     extraction.current?.abort();
     setReading('');
+    setWanted(null);
   }
 
-  async function readEmbedded(file: File) {
+  async function readEmbedded(file: File, index?: number) {
+    extraction.current?.abort();
     const controller = new AbortController();
     extraction.current = controller;
     const { signal } = controller;
@@ -63,12 +69,16 @@ export function Player() {
     try {
       const result = await readEmbeddedSubtitles(file, {
         signal,
+        index,
         createEngine: createFfmpegEngine,
         onStage: (stage, found) => !signal.aborted && setReading(stageLabel(stage, found)),
       });
       if (signal.aborted) return;
       if (result.status === 'loaded') {
-        setSubtitles({ vtt: result.vtt, offset: 0 });
+        setError('');
+        setSubtitles({
+          vtt: result.vtt, offset: 0, embedded: { tracks: result.tracks, index: result.track.index },
+        });
         setNote('Embedded subtitles loaded. Turn captions on or off in the video controls.');
       } else {
         setNote(result.status === 'none'
@@ -78,13 +88,25 @@ export function Player() {
     } catch {
       if (!signal.aborted) setError('The embedded subtitles couldn’t be read. Add an SRT or VTT file instead.');
     }
-    if (!signal.aborted) setReading('');
+    if (!signal.aborted) {
+      setReading('');
+      setWanted(null);
+    }
   }
 
   // Stops ffmpeg when the page is left.
   useEffect(() => () => extraction.current?.abort(), []);
 
+  function pickTrack(index: number) {
+    if (!localFile.current) return;
+    setWanted(index);
+    setNote('');
+    setError('');
+    void readEmbedded(localFile.current, index);
+  }
+
   function removeSubtitles() {
+    stopReading();
     setSubtitles(null);
     setNote('');
   }
@@ -123,6 +145,7 @@ export function Player() {
   }
 
   function openVideo(file: File, handle?: VideoHandle) {
+    localFile.current = file;
     const details = { size: file.size, modified: file.lastModified, handle };
     show({ url: URL.createObjectURL(file), name: file.name, kind: 'LOCAL', file: details });
     // Saved subtitles come back instead.
@@ -345,6 +368,20 @@ export function Player() {
                 <Button variant="glass" className="rounded-full" aria-label="Show subtitles later" onClick={() => shift(0.5)}>
                   +0.5s
                 </Button>
+                {subtitles.embedded && subtitles.embedded.tracks.length > 1 && (
+                  <select
+                    aria-label="Subtitle track"
+                    // 16px text, so phones don't zoom in on it.
+                    className="h-10 max-w-full rounded-full border bg-background px-4 text-base"
+                    value={wanted ?? subtitles.embedded.index}
+                    onChange={(event) => pickTrack(Number(event.target.value))}
+                  >
+                    {trackLabels(subtitles.embedded.tracks).map((label, at) => {
+                      const { index } = subtitles.embedded!.tracks[at]!;
+                      return <option key={index} value={index}>{label}</option>;
+                    })}
+                  </select>
+                )}
                 <Button variant="glass" className="rounded-full" onClick={removeSubtitles}>
                   <CaptionsOff aria-hidden="true" />Remove subtitles
                 </Button>

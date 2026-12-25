@@ -73,6 +73,18 @@ export function stageLabel(stage: Stage, track?: Track) {
   return language ? `Reading the ${language} subtitles…` : 'Reading the subtitles…';
 }
 
+/** What the track picker shows for each, numbering any that would look the same. */
+export function trackLabels(tracks: Track[]) {
+  const labels = tracks.map(({ language, title }) => {
+    const name = languageName(language);
+    if (!title) return name ?? 'Unnamed';
+    return !name || title.includes(name) ? title : `${name} – ${title}`;
+  });
+  return labels.map((label, at) => (
+    labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label} (track ${at + 1})`
+  ));
+}
+
 /** Reads one text subtitle track from a video file as WebVTT. */
 export async function readEmbeddedSubtitles(
   video: File,
