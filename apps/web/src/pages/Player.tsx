@@ -1,7 +1,7 @@
 import { Button, cn, Dropzone, Input, useFileDrop } from '@couch/ui';
 import { Video, VideoPlayer, VideoSkin } from '@videojs/react/video';
 import '@videojs/react/video/skin.css';
-import { Captions, CaptionsOff, FolderOpen, History, Link, LoaderCircle, Upload, X } from 'lucide-react';
+import { Captions, FolderOpen, History, Link, LoaderCircle, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { readEmbeddedSubtitles, stageLabel, trackLabels } from '../player/embedded-subtitles';
@@ -11,8 +11,9 @@ import {
 } from '../player/last-video';
 import { pickFiles, VIDEO_ACCEPT } from '../player/local-video';
 import { findSubtitles } from '../player/nearby-subtitles';
-import { offsetLabel, readSubtitles, shiftSubtitles, SUBTITLE_ACCEPT } from '../player/subtitles';
+import { readSubtitles, shiftSubtitles, SUBTITLE_ACCEPT } from '../player/subtitles';
 import { linkFromQuery, parseVideoLink, setQueryLink, type Source } from '../player/video-link';
+import { VideoOptions } from '../player/VideoOptions';
 import { restoreVolume, saveVolume } from '../player/volume';
 
 type PickerWindow = { showOpenFilePicker?: () => Promise<VideoHandle[]> };
@@ -53,6 +54,8 @@ export function Player() {
   const started = useRef('');
   const [badgeSlot, setBadgeSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setBadgeSlot(document.getElementById('header-badge')), []);
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  const [optionsSlot, setOptionsSlot] = useState<HTMLDivElement | null>(null);
 
   function stopReading() {
     extraction.current?.abort();
@@ -103,12 +106,6 @@ export function Player() {
     setNote('');
     setError('');
     void readEmbedded(localFile.current, index);
-  }
-
-  function removeSubtitles() {
-    stopReading();
-    setSubtitles(null);
-    setNote('');
   }
 
   async function addSubtitles(file: File) {
@@ -325,7 +322,7 @@ export function Player() {
           aria-label="Player"
           className={cn('flex flex-col gap-3 rounded-2xl', dragging && 'outline-2 outline-offset-4 outline-primary outline-dashed')}
         >
-          <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
+          <div ref={setFrame} className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
             <VideoPlayer title={video.name}>
               <VideoSkin className="size-full" style={{ '--media-border-radius': '1rem' } as CSSProperties}>
                 <Video
@@ -340,6 +337,10 @@ export function Player() {
                 >
                   {track && <track key={track} kind="subtitles" label="Subtitles" src={track} default />}
                 </Video>
+                <VideoOptions
+                  frame={frame} slot={optionsSlot} offset={subtitles?.offset ?? null}
+                  onShift={shift} onClose={close}
+                />
               </VideoSkin>
             </VideoPlayer>
           </div>
@@ -358,39 +359,27 @@ export function Player() {
               </Button>
             </output>
           )}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {subtitles ? (
-              <>
-                <Button variant="glass" className="rounded-full" aria-label="Show subtitles earlier" onClick={() => shift(-0.5)}>
-                  -0.5s
-                </Button>
-                <output className="min-w-16 text-center text-sm">{offsetLabel(subtitles.offset)}</output>
-                <Button variant="glass" className="rounded-full" aria-label="Show subtitles later" onClick={() => shift(0.5)}>
-                  +0.5s
-                </Button>
-                {subtitles.embedded && subtitles.embedded.tracks.length > 1 && (
-                  <select
-                    aria-label="Subtitle track"
-                    // 16px text, so phones don't zoom in on it.
-                    className="h-10 max-w-full rounded-full border bg-background px-4 text-base"
-                    value={wanted ?? subtitles.embedded.index}
-                    onChange={(event) => pickTrack(Number(event.target.value))}
-                  >
-                    {trackLabels(subtitles.embedded.tracks).map((label, at) => {
-                      const { index } = subtitles.embedded!.tracks[at]!;
-                      return <option key={index} value={index}>{label}</option>;
-                    })}
-                  </select>
-                )}
-                <Button variant="glass" className="rounded-full" onClick={removeSubtitles}>
-                  <CaptionsOff aria-hidden="true" />Remove subtitles
-                </Button>
-              </>
-            ) : (
+          <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
+            {subtitles?.embedded && subtitles.embedded.tracks.length > 1 && (
+              <select
+                aria-label="Subtitle track"
+                // 16px text, so phones don't zoom in on it.
+                className="h-10 max-w-full rounded-full border bg-background px-4 text-base"
+                value={wanted ?? subtitles.embedded.index}
+                onChange={(event) => pickTrack(Number(event.target.value))}
+              >
+                {trackLabels(subtitles.embedded.tracks).map((label, at) => {
+                  const { index } = subtitles.embedded!.tracks[at]!;
+                  return <option key={index} value={index}>{label}</option>;
+                })}
+              </select>
+            )}
+            {!subtitles && (
               <Button variant="glass" className="rounded-full" onClick={() => subtitleInput.current?.click()}>
                 <Captions aria-hidden="true" />Add subtitles
               </Button>
             )}
+            <div ref={setOptionsSlot} className="contents" />
             <input
               ref={subtitleInput} type="file" accept={SUBTITLE_ACCEPT} hidden
               onChange={(event) => {
@@ -400,9 +389,6 @@ export function Player() {
                 event.target.value = '';
               }}
             />
-            <Button variant="glass" className="rounded-full" onClick={close}>
-              <X aria-hidden="true" />Close video
-            </Button>
           </div>
         </section>
       ) : (
