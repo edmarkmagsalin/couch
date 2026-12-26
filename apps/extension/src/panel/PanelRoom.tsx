@@ -1,6 +1,6 @@
 import type { Membership } from '@couch/core';
 import { Button, cn, Lobby } from '@couch/ui';
-import { Copy, Eraser, Link } from 'lucide-react';
+import { Copy, Eraser, Link, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { readName, readRoom } from '../room-store';
@@ -145,6 +145,12 @@ export function PanelRoom({ wide, hidden, onUnread }: {
           disabled={!latest} onClick={() => cleared.clear(latest)}
         >
           <Eraser aria-hidden="true" />
+        </Button>
+        <Button
+          variant="glass" size="icon" className="size-8" aria-label="Leave room" title="Leave room"
+          disabled={busy} onClick={() => void ask({ type: 'room', action: 'leave' })}
+        >
+          <LogOut aria-hidden="true" />
         </Button>
         {qr && link && <RoomQr link={link} username={room.username} onClose={() => setQr(false)} />}
       </div>
