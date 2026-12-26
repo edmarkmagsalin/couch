@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { after, parseCleared, withCleared } from '../src/panel/cleared';
+import { after, parseCleared, withCleared } from '../src/cleared';
 
 describe('cleared chat', () => {
   it('ignores anything not saved properly', () => {
