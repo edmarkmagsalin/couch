@@ -124,7 +124,7 @@ export function PanelRoom({ wide, hidden, onUnread }: {
           {live && !live.problem && live.online.length ? (
             <UserList users={live.online} host={live.host} />
           ) : (
-            <output className="block text-sm break-words text-muted-foreground">{live?.problem || 'Connecting...'}</output>
+            <output className="block text-sm wrap-break-word text-muted-foreground">{live?.problem || 'Connecting...'}</output>
           )}
         </div>
         <Button
