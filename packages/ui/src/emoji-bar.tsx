@@ -1,8 +1,8 @@
-import { Button } from '@couch/ui';
+import { REACTIONS } from '@couch/core';
 import { useEffect, useRef } from 'react';
-import { REACTIONS } from './reactions';
+import { Button } from './components/button';
 
-/** One row that scrolls sideways, so it never pushes the chat off a small panel. */
+/** One row that scrolls sideways, so it never pushes the chat off a small screen. */
 export function EmojiBar({ onPick }: { onPick: (emoji: string) => void }) {
   const row = useRef<HTMLDivElement>(null);
 

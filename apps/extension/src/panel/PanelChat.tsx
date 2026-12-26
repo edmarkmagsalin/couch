@@ -1,10 +1,9 @@
 import { after, parseSeekCommand, type ChatMessage, type Membership, type OutgoingMessage } from '@couch/core';
-import { Button, ChatView, newMessageId } from '@couch/ui';
+import { Button, ChatView, EmojiBar, newMessageId } from '@couch/ui';
 import { Timer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
-import { EmojiBar } from './EmojiBar';
 import { fly, isReaction } from './reactions';
 import { NONE_UNREAD, summarize, unreadMessages, type Unread } from './unread';
 

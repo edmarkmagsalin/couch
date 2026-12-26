@@ -1,6 +1,6 @@
 import { after, listUsernames, type Membership } from '@couch/core';
 import { Button, Card, UserList } from '@couch/ui';
-import { Copy, Eraser, Link, LogOut, Timer } from 'lucide-react';
+import { Copy, Eraser, Link, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Chat } from './Chat';
 import { Controls } from './Controls';
@@ -51,12 +51,6 @@ export function Room({ membership, onLeave }: { membership: Membership; onLeave:
           )}
         </div>
         <Button
-          variant="glass" size="icon" className="size-9" aria-label="Check playback times" title="Check playback times"
-          disabled={!channel || playback.checking} onClick={() => void playback.checkTimes()}
-        >
-          <Timer aria-hidden="true" />
-        </Button>
-        <Button
           variant="glass" size="icon" className="size-9" aria-label="Copy room code" title="Copy room code"
           onClick={() => void copy(membership.code, 'Room code copied.')}
         >
@@ -94,6 +88,7 @@ export function Room({ membership, onLeave }: { membership: Membership; onLeave:
         )}
         <Chat membership={membership} messages={shown} typing={typing} setTyping={setTyping}
           onSync={(username) => void playback.syncTo(username)}
+          onCheckTimes={() => void playback.checkTimes()} checkDisabled={!channel || playback.checking}
         />
       </div>
       <Controls playback={playback} />

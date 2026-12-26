@@ -1,6 +1,4 @@
-import type { ChatMessage } from '@couch/core';
-
-export const REACTIONS = ['👏', '😂', '♥️', '😱', '😲', '😢', '👋', '👍', '🔥', '😄', '😎', '🥳', '💯', '✨', '🤝', '🔗', '💦', '🧻'];
+import { REACTIONS, type ChatMessage } from '@couch/core';
 
 /** A message that is one of the bar’s emoji and nothing else. */
 export const isReaction = ({ sender, text }: ChatMessage) => sender !== 'System' && REACTIONS.includes(text.trim());
