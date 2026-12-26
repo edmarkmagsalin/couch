@@ -1,5 +1,5 @@
 import { listUsernames, type Membership } from '@couch/core';
-import { Button, Card } from '@couch/ui';
+import { Button, Card, UserList } from '@couch/ui';
 import { Link, LogOut, Timer } from 'lucide-react';
 import { Chat } from './Chat';
 import { Controls } from './Controls';
@@ -11,8 +11,7 @@ export function Room({ membership, onLeave }: { membership: Membership; onLeave:
   const devices = room.participants.map(({ id }) => id).join();
   const playback = usePlayback(membership, channel, `${connects}:${devices}`, room);
 
-  const names = listUsernames(room.participants, room.host)
-    .map((name) => (name === room.host ? `${name} (host)` : name));
+  const users = listUsernames(room.participants, room.host);
 
   async function copyLink() {
     try {
@@ -25,10 +24,15 @@ export function Room({ membership, onLeave }: { membership: Membership; onLeave:
 
   return (
     <>
-      <Card className="flex items-center gap-2">
+      {/* Above the chat card, so the user list isn't painted under it. */}
+      <Card className="relative z-10 flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <h1 className="font-semibold">Room {membership.code}</h1>
-          <p className="text-sm break-words text-muted-foreground">{names.join(', ')}</p>
+          {users.length ? (
+            <UserList users={users} host={room.host ?? ''} />
+          ) : (
+            <output className="block text-sm text-muted-foreground">Connecting...</output>
+          )}
         </div>
         <Button
           variant="glass" size="icon" aria-label="Check playback times" title="Check playback times"

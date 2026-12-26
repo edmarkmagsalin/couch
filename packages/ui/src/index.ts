@@ -9,3 +9,4 @@ export * from './components/slider';
 export * from './messages';
 export * from './chat';
 export * from './dropzone';
+export * from './user-list';

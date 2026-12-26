@@ -1,5 +1,5 @@
 import type { Membership } from '@couch/core';
-import { Button, cn, Lobby } from '@couch/ui';
+import { Button, cn, Lobby, UserList } from '@couch/ui';
 import { Copy, Eraser, Link, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PanelReply, PanelRequest } from '../panel-messages';
@@ -10,7 +10,6 @@ import { PanelChat } from './PanelChat';
 import { inviteCode, inviteLink, remoteLink } from './remote-link';
 import { RoomQr } from './RoomQr';
 import type { Unread } from './unread';
-import { UserList } from './UserList';
 
 const NOTE_MS = 3_000;
 
