@@ -1,5 +1,3 @@
-import type { Track } from './embedded-subtitles';
-
 /** A file the browser can reopen later. Only Chromium has these so far. */
 export type VideoHandle = {
   kind: 'file' | 'directory';
@@ -9,11 +7,20 @@ export type VideoHandle = {
 };
 
 export type Subtitles = {
-  vtt: string;
+  tracks: { label: string; language?: string; vtt: string }[];
   offset: number;
-  /** Set when read from inside the video, so another of its tracks can be picked. */
-  embedded?: { tracks: Track[]; index: number };
+  /** The track last picked in the player's captions menu. */
+  shown: number;
 };
+
+/** Reads what was saved before there could be several tracks. */
+export function upgradeSubtitles(saved: unknown): Subtitles | null {
+  const old = saved as (Partial<Subtitles> & { vtt?: string; embedded?: unknown }) | null;
+  if (old?.tracks) return old as Subtitles;
+  // One track from inside the video is dropped, so that all of them are read again.
+  if (!old?.vtt || old.embedded) return null;
+  return { tracks: [{ label: 'Subtitles', vtt: old.vtt }], offset: old.offset ?? 0, shown: 0 };
+}
 
 export type FileDetails = { size: number; modified: number; handle?: VideoHandle };
 
@@ -43,8 +50,10 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
   }).finally(() => database.close());
 }
 
-export const readLast = async (): Promise<LastVideo | null> =>
-  ((await run('readonly', (store) => store.get('last'))) as LastVideo | undefined) ?? null;
+export async function readLast(): Promise<LastVideo | null> {
+  const saved = (await run('readonly', (store) => store.get('last'))) as LastVideo | undefined;
+  return saved ? { ...saved, subtitles: upgradeSubtitles(saved.subtitles) } : null;
+}
 
 export const saveLast = (last: LastVideo) => run('readwrite', (store) => store.put(last, 'last'));
 

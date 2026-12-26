@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sameVideo } from '../src/player/last-video';
+import { sameVideo, upgradeSubtitles } from '../src/player/last-video';
 import { pickFiles } from '../src/player/local-video';
 import { findSubtitles, nearbySubtitleLinks } from '../src/player/nearby-subtitles';
 import { offsetLabel, readSubtitles, shiftSubtitles } from '../src/player/subtitles';
@@ -154,5 +154,17 @@ describe('remembered volume', () => {
     restoreVolume(player, { getItem: () => '{"volume":5}' });
     restoreVolume(player, { getItem: () => { throw new Error('blocked'); } });
     expect(player).toEqual({ volume: 1, muted: false });
+  });
+});
+
+describe('saved subtitles', () => {
+  it('turns one saved file into a track', () => {
+    expect(upgradeSubtitles({ vtt: 'WEBVTT', offset: 0.5 }))
+      .toEqual({ tracks: [{ label: 'Subtitles', vtt: 'WEBVTT' }], offset: 0.5, shown: 0 });
+  });
+
+  it('reads embedded ones again', () => {
+    expect(upgradeSubtitles({ vtt: 'WEBVTT', offset: 0, embedded: {} })).toBeNull();
+    expect(upgradeSubtitles(null)).toBeNull();
   });
 });

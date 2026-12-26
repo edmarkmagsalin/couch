@@ -10,11 +10,6 @@ export type Engine = {
 
 export type Track = { index: number; codec: string; language?: string; title?: string; isDefault: boolean };
 
-export type Embedded =
-  | { status: 'loaded'; vtt: string; track: Track; tracks: Track[] }
-  // `unsupported` means there are subtitles, but none are text, such as PGS or VobSub images.
-  | { status: 'none' | 'unsupported' };
-
 export type AllEmbedded =
   /** `index` is the track to show first. */
   | { status: 'loaded'; subtitles: { track: Track; vtt: string }[]; index: number }
@@ -27,8 +22,6 @@ type Options = {
   createEngine: () => Promise<Engine>;
   /** `track` is given once one is being read. */
   onStage?: (stage: Stage, track?: Track) => void;
-  /** A track the viewer picked, instead of the usual one. */
-  index?: number;
 };
 
 const TEXT_CODECS = ['subrip', 'ass', 'ssa', 'webvtt', 'text'];
@@ -134,25 +127,8 @@ async function readCues(engine: Engine, path: string, signal: AbortSignal) {
   return vtt.includes('-->') ? vtt : undefined;
 }
 
-/** Reads one text subtitle track from a video file as WebVTT. */
-export function readEmbeddedSubtitles(video: File, options: Options): Promise<Embedded> {
-  const { signal, onStage, index } = options;
-  return withTracks<Embedded>(video, options, async ({ engine, input, all, tracks }) => {
-    const track = index === undefined ? pickTrack(tracks) : tracks.find((next) => next.index === index);
-    if (!track) return { status: all.length ? 'unsupported' : 'none' };
-
-    onStage?.('reading', track);
-    const { code } = await engine.run(['-i', input, ...output(track, 'subtitle.vtt')]);
-    signal.throwIfAborted();
-    if (code !== 0) throw new Error('The subtitle track couldn’t be converted.');
-    const vtt = await readCues(engine, 'subtitle.vtt', signal);
-    if (!vtt) throw new Error('The subtitle track is empty.');
-    return { status: 'loaded', vtt, track, tracks };
-  });
-}
-
 /** Reads every text subtitle track, leaving out any that are empty or broken. */
-export function readAllEmbeddedSubtitles(video: File, options: Omit<Options, 'index'>): Promise<AllEmbedded> {
+export function readAllEmbeddedSubtitles(video: File, options: Options): Promise<AllEmbedded> {
   const { signal, onStage } = options;
   return withTracks<AllEmbedded>(video, options, async ({ engine, input, all, tracks }) => {
     if (!tracks.length) return { status: all.length ? 'unsupported' : 'none' };

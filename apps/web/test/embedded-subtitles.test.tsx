@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  parseTracks, pickTrack, readAllEmbeddedSubtitles, readEmbeddedSubtitles, stageLabel, textTracks, trackLabels, type Engine,
+  parseTracks, pickTrack, readAllEmbeddedSubtitles, stageLabel, textTracks, trackLabels, type Engine,
 } from '../src/player/embedded-subtitles';
 
 const log = `Input #0, matroska,webm, from '/input/video.mkv':
@@ -65,43 +65,6 @@ describe('track labels', () => {
   });
 });
 
-describe('reading embedded subtitles', () => {
-  it('converts the chosen track and closes ffmpeg', async () => {
-    const options = fake();
-    const onStage = vi.fn();
-    const result = await readEmbeddedSubtitles(video, { ...options, onStage });
-    expect(result).toMatchObject({ status: 'loaded', vtt, track: { index: 2 } });
-    expect(options.engine.run).toHaveBeenLastCalledWith(expect.arrayContaining(['0:2']));
-    expect(onStage.mock.calls.map(([stage]) => stage)).toEqual(['loading', 'checking', 'reading']);
-    expect(options.engine.close).toHaveBeenCalled();
-  });
-
-  it('reads the track the viewer picked', async () => {
-    expect(await readEmbeddedSubtitles(video, { ...fake(), index: 1 })).toMatchObject({ track: { index: 1 } });
-  });
-
-  it('says when there are none, or only images', async () => {
-    expect(await readEmbeddedSubtitles(video, fake(''))).toEqual({ status: 'none' });
-    expect(await readEmbeddedSubtitles(video, fake('  Stream #0:1: Subtitle: dvd_subtitle'))).toEqual({ status: 'unsupported' });
-  });
-
-  it('fails when the track can’t be converted', async () => {
-    const options = fake(log, 1);
-    await expect(readEmbeddedSubtitles(video, options)).rejects.toThrow('converted');
-    expect(options.engine.close).toHaveBeenCalled();
-  });
-
-  it('stops when cancelled', async () => {
-    const options = fake();
-    const controller = new AbortController();
-    const onStage = (stage: string) => stage === 'reading' && controller.abort();
-    await expect(readEmbeddedSubtitles(video, { ...options, signal: controller.signal, onStage }))
-      .rejects.toMatchObject({ name: 'AbortError' });
-    expect(options.engine.read).not.toHaveBeenCalled();
-    expect(options.engine.close).toHaveBeenCalled();
-  });
-});
-
 describe('reading every embedded track', () => {
   it('converts the text tracks in one pass', async () => {
     const options = fake();
@@ -129,5 +92,20 @@ describe('reading every embedded track', () => {
 
   it('says when there are none', async () => {
     expect(await readAllEmbeddedSubtitles(video, fake(''))).toEqual({ status: 'none' });
+  });
+
+  it('says when there are only images', async () => {
+    expect(await readAllEmbeddedSubtitles(video, fake('  Stream #0:1: Subtitle: dvd_subtitle')))
+      .toEqual({ status: 'unsupported' });
+  });
+
+  it('stops when cancelled', async () => {
+    const options = fake();
+    const controller = new AbortController();
+    const onStage = (stage: string) => stage === 'reading' && controller.abort();
+    await expect(readAllEmbeddedSubtitles(video, { ...options, signal: controller.signal, onStage }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    expect(options.engine.read).not.toHaveBeenCalled();
+    expect(options.engine.close).toHaveBeenCalled();
   });
 });

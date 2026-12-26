@@ -4,7 +4,7 @@ import '@videojs/react/video/skin.css';
 import { Captions, FolderOpen, History, Link, LoaderCircle, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { readEmbeddedSubtitles, stageLabel, trackLabels } from '../player/embedded-subtitles';
+import { readAllEmbeddedSubtitles, stageLabel, trackLabels } from '../player/embedded-subtitles';
 import { createFfmpegEngine } from '../player/ffmpeg-engine';
 import {
   forgetLast, readLast, sameVideo, saveLast, type LastVideo, type Subtitles, type VideoHandle,
@@ -19,6 +19,16 @@ import { restoreVolume, saveVolume } from '../player/volume';
 type PickerWindow = { showOpenFilePicker?: () => Promise<VideoHandle[]> };
 type HandleItem = { getAsFileSystemHandle?: () => Promise<VideoHandle | null> };
 
+// The browser's captions expect short codes, and files may hold anything.
+function languageTag(code?: string) {
+  if (!code || code === 'und') return;
+  try {
+    return new Intl.Locale(code).language;
+  } catch {
+    return;
+  }
+}
+
 // What a saved video is matched on: a blob address changes on every load.
 const identity = ({ name, url, kind, file }: Source) => ({ name, url: kind === 'LINK' ? url : undefined, file });
 
@@ -28,14 +38,11 @@ export function Player() {
   const [error, setError] = useState(linked && 'error' in linked ? linked.error : '');
   const [note, setNote] = useState('');
   const [subtitles, setSubtitles] = useState<Subtitles | null>(null);
-  const [track, setTrack] = useState('');
+  // One address for each subtitle track, with the timing applied.
+  const [sources, setSources] = useState<string[]>([]);
   // What is being done with the subtitles inside the video, while it is.
   const [reading, setReading] = useState('');
   const extraction = useRef<AbortController>(null);
-  // Kept to read another track from it.
-  const localFile = useRef<File>(null);
-  // The track being switched to, so the picker doesn't jump back meanwhile.
-  const [wanted, setWanted] = useState<number | null>(null);
   const element = useRef<HTMLVideoElement>(null);
   const subtitleInput = useRef<HTMLInputElement>(null);
   // Changes with the video, so a slow subtitle read can't land on the next one.
@@ -60,29 +67,32 @@ export function Player() {
   function stopReading() {
     extraction.current?.abort();
     setReading('');
-    setWanted(null);
   }
 
-  async function readEmbedded(file: File, index?: number) {
+  async function readEmbedded(file: File) {
     extraction.current?.abort();
     const controller = new AbortController();
     extraction.current = controller;
     const { signal } = controller;
     setReading(stageLabel('loading'));
     try {
-      const result = await readEmbeddedSubtitles(file, {
+      const result = await readAllEmbeddedSubtitles(file, {
         signal,
-        index,
         createEngine: createFfmpegEngine,
         onStage: (stage, found) => !signal.aborted && setReading(stageLabel(stage, found)),
       });
       if (signal.aborted) return;
       if (result.status === 'loaded') {
         setError('');
+        const labels = trackLabels(result.subtitles.map(({ track }) => track));
         setSubtitles({
-          vtt: result.vtt, offset: 0, embedded: { tracks: result.tracks, index: result.track.index },
+          tracks: result.subtitles.map(({ track, vtt }, at) => ({ label: labels[at]!, language: track.language, vtt })),
+          offset: 0,
+          shown: result.subtitles.findIndex(({ track }) => track.index === result.index),
         });
-        setNote('Embedded subtitles loaded. Turn captions on or off in the video controls.');
+        setNote(labels.length > 1
+          ? 'Embedded subtitles loaded. Pick a language in the video’s settings menu.'
+          : 'Embedded subtitles loaded. Turn captions on or off in the video controls.');
       } else {
         setNote(result.status === 'none'
           ? 'No subtitles were found inside this video.'
@@ -93,20 +103,11 @@ export function Player() {
     }
     if (!signal.aborted) {
       setReading('');
-      setWanted(null);
     }
   }
 
   // Stops ffmpeg when the page is left.
   useEffect(() => () => extraction.current?.abort(), []);
-
-  function pickTrack(index: number) {
-    if (!localFile.current) return;
-    setWanted(index);
-    setNote('');
-    setError('');
-    void readEmbedded(localFile.current, index);
-  }
 
   async function addSubtitles(file: File) {
     const id = videoId.current;
@@ -121,7 +122,7 @@ export function Player() {
     stopReading();
     setError('');
     setNote('Subtitles loaded. Turn captions on or off in the video controls.');
-    setSubtitles({ vtt, offset: 0 });
+    setSubtitles({ tracks: [{ label: 'Subtitles', vtt }], offset: 0, shown: 0 });
   }
 
   const shift = (by: number) => setSubtitles((current) => current && { ...current, offset: current.offset + by });
@@ -142,7 +143,6 @@ export function Player() {
   }
 
   function openVideo(file: File, handle?: VideoHandle) {
-    localFile.current = file;
     const details = { size: file.size, modified: file.lastModified, handle };
     show({ url: URL.createObjectURL(file), name: file.name, kind: 'LOCAL', file: details });
     // Saved subtitles come back instead.
@@ -278,29 +278,42 @@ export function Player() {
     search.current = controller;
     void findSubtitles(video.url, controller.signal).then((vtt) => {
       if (!vtt || controller.signal.aborted) return;
-      setSubtitles({ vtt, offset: 0 });
+      setSubtitles({ tracks: [{ label: 'Subtitles', vtt }], offset: 0, shown: 0 });
       setNote('Found subtitles next to this video.');
     });
     return () => controller.abort();
   }, [ready, video]);
 
+  // Picking a language must not recreate the tracks, so only their text and timing count here.
   useEffect(() => {
     if (!subtitles) return;
-    const url = URL.createObjectURL(
-      new Blob([shiftSubtitles(subtitles.vtt, subtitles.offset)], { type: 'text/vtt' }),
-    );
-    setTrack(url);
+    const urls = subtitles.tracks.map(({ vtt }) => URL.createObjectURL(
+      new Blob([shiftSubtitles(vtt, subtitles.offset)], { type: 'text/vtt' }),
+    ));
+    setSources(urls);
     return () => {
-      setTrack('');
-      URL.revokeObjectURL(url);
+      setSources([]);
+      urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [subtitles]);
+  }, [subtitles?.tracks, subtitles?.offset]);
 
   // `default` alone doesn't turn on a track added after the video has loaded.
   useEffect(() => {
-    const added = element.current?.textTracks[0];
-    if (track && added) added.mode = 'showing';
-  }, [track]);
+    const player = element.current;
+    if (!player || !sources.length) return;
+    const added = () => [...player.querySelectorAll('track')].map(({ track }) => track);
+    added().forEach((track, at) => {
+      track.mode = at === subtitles?.shown ? 'showing' : 'disabled';
+    });
+    // Remembers the language picked in the player's menu.
+    const picked = () => {
+      const shown = added().findIndex(({ mode }) => mode === 'showing');
+      if (shown < 0) return;
+      setSubtitles((current) => (current && current.shown !== shown ? { ...current, shown } : current));
+    };
+    player.textTracks.addEventListener('change', picked);
+    return () => player.textTracks.removeEventListener('change', picked);
+  }, [sources]);
 
   function close() {
     setQueryLink();
@@ -335,7 +348,15 @@ export function Player() {
                     ? 'This video can’t be played. Check that the link goes straight to a video file your browser supports.'
                     : 'This video can’t be played. Support depends on your browser and the file’s codecs.')}
                 >
-                  {track && <track key={track} kind="subtitles" label="Subtitles" src={track} default />}
+                  {sources.map((source, at) => {
+                    const track = subtitles?.tracks[at];
+                    return track && (
+                      <track
+                        key={source} kind="subtitles" src={source} label={track.label}
+                        srcLang={languageTag(track.language)} default={at === subtitles.shown}
+                      />
+                    );
+                  })}
                 </Video>
                 <VideoOptions
                   frame={frame} slot={optionsSlot} offset={subtitles?.offset ?? null}
@@ -360,20 +381,6 @@ export function Player() {
             </output>
           )}
           <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
-            {subtitles?.embedded && subtitles.embedded.tracks.length > 1 && (
-              <select
-                aria-label="Subtitle track"
-                // 16px text, so phones don't zoom in on it.
-                className="h-10 max-w-full rounded-full border bg-background px-4 text-base"
-                value={wanted ?? subtitles.embedded.index}
-                onChange={(event) => pickTrack(Number(event.target.value))}
-              >
-                {trackLabels(subtitles.embedded.tracks).map((label, at) => {
-                  const { index } = subtitles.embedded!.tracks[at]!;
-                  return <option key={index} value={index}>{label}</option>;
-                })}
-              </select>
-            )}
             {!subtitles && (
               <Button variant="glass" className="rounded-full" onClick={() => subtitleInput.current?.click()}>
                 <Captions aria-hidden="true" />Add subtitles
