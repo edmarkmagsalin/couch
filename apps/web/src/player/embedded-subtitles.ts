@@ -15,6 +15,11 @@ export type Embedded =
   // `unsupported` means there are subtitles, but none are text, such as PGS or VobSub images.
   | { status: 'none' | 'unsupported' };
 
+export type AllEmbedded =
+  /** `index` is the track to show first. */
+  | { status: 'loaded'; subtitles: { track: Track; vtt: string }[]; index: number }
+  | { status: 'none' | 'unsupported' };
+
 export type Stage = 'loading' | 'checking' | 'reading';
 
 type Options = {
@@ -85,11 +90,14 @@ export function trackLabels(tracks: Track[]) {
   ));
 }
 
-/** Reads one text subtitle track from a video file as WebVTT. */
-export async function readEmbeddedSubtitles(
+type Session = { engine: Engine; input: string; all: Track[]; tracks: Track[] };
+
+/** Opens the video, lists its tracks and closes ffmpeg after `use`, or on cancel. */
+async function withTracks<T>(
   video: File,
-  { signal, createEngine, onStage, index }: Options,
-): Promise<Embedded> {
+  { signal, createEngine, onStage }: Options,
+  use: (session: Session) => Promise<T>,
+): Promise<T> {
   signal.throwIfAborted();
   onStage?.('loading');
   const engine = await createEngine();
@@ -106,18 +114,7 @@ export async function readEmbeddedSubtitles(
     const { log } = await engine.run(['-hide_banner', '-i', input]);
     signal.throwIfAborted();
     const all = parseTracks(log);
-    const tracks = textTracks(all);
-    const track = index === undefined ? pickTrack(tracks) : tracks.find((next) => next.index === index);
-    if (!track) return { status: all.length ? 'unsupported' : 'none' };
-
-    onStage?.('reading', track);
-    const { code } = await engine.run(['-i', input, '-map', `0:${track.index}`, '-c:s', 'webvtt', 'subtitle.vtt']);
-    signal.throwIfAborted();
-    if (code !== 0) throw new Error('The subtitle track couldn’t be converted.');
-    const vtt = await engine.read('subtitle.vtt');
-    signal.throwIfAborted();
-    if (!vtt.includes('-->')) throw new Error('The subtitle track is empty.');
-    return { status: 'loaded', vtt, track, tracks };
+    return await use({ engine, input, all, tracks: textTracks(all) });
   } catch (problem) {
     // A closed engine fails in its own way; report it as cancelled.
     signal.throwIfAborted();
@@ -126,4 +123,59 @@ export async function readEmbeddedSubtitles(
     signal.removeEventListener('abort', stop);
     engine.close();
   }
+}
+
+const output = (track: Track, path: string) => ['-map', `0:${track.index}`, '-c:s', 'webvtt', path];
+
+/** The converted file, or nothing if it has no timed lines. */
+async function readCues(engine: Engine, path: string, signal: AbortSignal) {
+  const vtt = await engine.read(path);
+  signal.throwIfAborted();
+  return vtt.includes('-->') ? vtt : undefined;
+}
+
+/** Reads one text subtitle track from a video file as WebVTT. */
+export function readEmbeddedSubtitles(video: File, options: Options): Promise<Embedded> {
+  const { signal, onStage, index } = options;
+  return withTracks<Embedded>(video, options, async ({ engine, input, all, tracks }) => {
+    const track = index === undefined ? pickTrack(tracks) : tracks.find((next) => next.index === index);
+    if (!track) return { status: all.length ? 'unsupported' : 'none' };
+
+    onStage?.('reading', track);
+    const { code } = await engine.run(['-i', input, ...output(track, 'subtitle.vtt')]);
+    signal.throwIfAborted();
+    if (code !== 0) throw new Error('The subtitle track couldn’t be converted.');
+    const vtt = await readCues(engine, 'subtitle.vtt', signal);
+    if (!vtt) throw new Error('The subtitle track is empty.');
+    return { status: 'loaded', vtt, track, tracks };
+  });
+}
+
+/** Reads every text subtitle track, leaving out any that are empty or broken. */
+export function readAllEmbeddedSubtitles(video: File, options: Omit<Options, 'index'>): Promise<AllEmbedded> {
+  const { signal, onStage } = options;
+  return withTracks<AllEmbedded>(video, options, async ({ engine, input, all, tracks }) => {
+    if (!tracks.length) return { status: all.length ? 'unsupported' : 'none' };
+
+    onStage?.('reading');
+    const path = (track: Track) => `${track.index}.vtt`;
+    // One pass over the video for all of them.
+    const together = await engine.run(['-i', input, ...tracks.flatMap((track) => output(track, path(track)))]);
+    signal.throwIfAborted();
+
+    const subtitles: { track: Track; vtt: string }[] = [];
+    for (const track of tracks) {
+      // One bad track fails the whole pass, so then convert them one by one.
+      if (together.code !== 0) {
+        const { code } = await engine.run(['-y', '-i', input, ...output(track, path(track))]);
+        signal.throwIfAborted();
+        if (code !== 0) continue;
+      }
+      const vtt = await readCues(engine, path(track), signal);
+      if (vtt) subtitles.push({ track, vtt });
+    }
+    const first = pickTrack(subtitles.map(({ track }) => track));
+    if (!first) throw new Error('No subtitle track could be read.');
+    return { status: 'loaded', subtitles, index: first.index };
+  });
 }

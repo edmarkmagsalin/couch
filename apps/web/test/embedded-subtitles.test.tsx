@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  parseTracks, pickTrack, readEmbeddedSubtitles, stageLabel, textTracks, trackLabels, type Engine,
+  parseTracks, pickTrack, readAllEmbeddedSubtitles, readEmbeddedSubtitles, stageLabel, textTracks, trackLabels, type Engine,
 } from '../src/player/embedded-subtitles';
 
 const log = `Input #0, matroska,webm, from '/input/video.mkv':
@@ -99,5 +99,35 @@ describe('reading embedded subtitles', () => {
       .rejects.toMatchObject({ name: 'AbortError' });
     expect(options.engine.read).not.toHaveBeenCalled();
     expect(options.engine.close).toHaveBeenCalled();
+  });
+});
+
+describe('reading every embedded track', () => {
+  it('converts the text tracks in one pass', async () => {
+    const options = fake();
+    const result = await readAllEmbeddedSubtitles(video, options);
+    expect(result).toMatchObject({ status: 'loaded', index: 2, subtitles: [{ track: { index: 1 } }, { track: { index: 2 } }] });
+    expect(options.engine.run).toHaveBeenCalledTimes(2);
+    expect(options.engine.run).toHaveBeenLastCalledWith(expect.arrayContaining(['0:1', '1.vtt', '0:2', '2.vtt']));
+    expect(options.engine.close).toHaveBeenCalled();
+  });
+
+  it('keeps the tracks that work when one is broken', async () => {
+    const options = fake();
+    vi.mocked(options.engine.run).mockImplementation(async (args) => (
+      { code: args.includes('0:1') || !args.includes('-map') ? 1 : 0, log }
+    ));
+    expect(await readAllEmbeddedSubtitles(video, options))
+      .toMatchObject({ index: 2, subtitles: [{ track: { index: 2 } }] });
+  });
+
+  it('leaves out empty tracks, and fails when none are left', async () => {
+    const options = fake();
+    vi.mocked(options.engine.read).mockResolvedValue('WEBVTT\n');
+    await expect(readAllEmbeddedSubtitles(video, options)).rejects.toThrow('could be read');
+  });
+
+  it('says when there are none', async () => {
+    expect(await readAllEmbeddedSubtitles(video, fake(''))).toEqual({ status: 'none' });
   });
 });
