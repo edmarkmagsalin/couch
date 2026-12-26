@@ -42,6 +42,8 @@ export function Player() {
   const [sources, setSources] = useState<string[]>([]);
   // What is being done with the subtitles inside the video, while it is.
   const [reading, setReading] = useState('');
+  // Turned on from the player's own menu.
+  const [loop, setLoop] = useState(false);
   const extraction = useRef<AbortController>(null);
   const element = useRef<HTMLVideoElement>(null);
   const subtitleInput = useRef<HTMLInputElement>(null);
@@ -132,7 +134,9 @@ export function Player() {
     stopReading();
     videoId.current++;
     started.current = '';
-    const saved = sameVideo(last.current, identity(next)) ? last.current!.subtitles : null;
+    const same = sameVideo(last.current, identity(next));
+    const saved = same ? last.current!.subtitles : null;
+    setLoop(same && last.current!.loop === true);
     restored.current = saved !== null;
     setSubtitles(saved);
     setPending(null);
@@ -215,9 +219,12 @@ export function Player() {
         if (id === videoId.current && saved) {
           last.current = saved;
           if (video) {
-            if (sameVideo(saved, identity(video)) && saved.subtitles) {
-              restored.current = true;
-              setSubtitles(saved.subtitles);
+            if (sameVideo(saved, identity(video))) {
+              setLoop(saved.loop === true);
+              if (saved.subtitles) {
+                restored.current = true;
+                setSubtitles(saved.subtitles);
+              }
             }
           } else if (!saved.url && !linked) {
             setPending(saved);
@@ -234,14 +241,24 @@ export function Player() {
 
   useEffect(() => {
     if (!ready || !video) return;
-    last.current = { ...identity(video), subtitles };
+    last.current = { ...identity(video), subtitles, loop };
     void saveLast(last.current).catch(() => setError('This video couldn’t be saved for next time.'));
-  }, [ready, video, subtitles]);
+  }, [ready, video, subtitles, loop]);
 
   // Frees the file when it is replaced or closed, or the page is left.
   useEffect(() => {
     if (video?.kind === 'LOCAL') return () => URL.revokeObjectURL(video.url);
   }, [video]);
+
+  // The player's Loop menu item fires no media event, so the attribute is watched.
+  useEffect(() => {
+    const player = element.current;
+    if (!player) return;
+    player.loop = loop;
+    const watch = new MutationObserver(() => setLoop(player.loop));
+    watch.observe(player, { attributeFilter: ['loop'] });
+    return () => watch.disconnect();
+  }, [video?.url, loop]);
 
   function start(player: HTMLVideoElement) {
     if (started.current === player.src) return;
@@ -323,6 +340,7 @@ export function Player() {
     videoId.current++;
     started.current = '';
     setSubtitles(null);
+    setLoop(false);
     setVideo(null);
     setError('');
     setNote(subtitles ? 'Video and subtitles removed.' : 'Video removed.');

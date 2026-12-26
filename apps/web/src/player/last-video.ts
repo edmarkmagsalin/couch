@@ -25,7 +25,7 @@ export function upgradeSubtitles(saved: unknown): Subtitles | null {
 export type FileDetails = { size: number; modified: number; handle?: VideoHandle };
 
 /** The video itself is never stored: a local one keeps only access to the file. */
-export type LastVideo = { name: string; url?: string; file?: FileDetails; subtitles: Subtitles | null };
+export type LastVideo = { name: string; url?: string; file?: FileDetails; subtitles: Subtitles | null; loop?: boolean };
 
 type Identity = Pick<LastVideo, 'name' | 'url' | 'file'>;
 
