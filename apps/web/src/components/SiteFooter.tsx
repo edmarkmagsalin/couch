@@ -13,7 +13,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-auto border-t text-muted-foreground">
       <div className="mx-auto flex max-w-6xl flex-wrap gap-x-16 gap-y-8 px-4 py-10 md:px-6">
-        <div className="min-w-56 flex-1">
+        <div className="min-w-56 w-full sm:flex-1">
           <p className="text-2xl font-extrabold tracking-tight text-primary">couch</p>
           <p>Watch together, even when you’re apart.</p>
         </div>
