@@ -66,6 +66,10 @@ try {
     execFileSync(process.execPath, ['--env-file-if-exists=.env', 'scripts/package.mjs'], {
       env: {
         ...process.env,
+        // This only checks that the code builds. GitHub builds the published zip with its own values.
+        VITE_SUPABASE_URL: 'https://example.supabase.co',
+        VITE_SUPABASE_PUBLISHABLE_KEY: 'placeholder',
+        VITE_WEB_URL: 'https://example.com',
         COUCH_PACKAGE_OUTPUT: join(packageCheckDirectory, 'couch-chrome-extension.zip'),
       },
       stdio: 'inherit'
