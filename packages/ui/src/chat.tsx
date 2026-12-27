@@ -72,15 +72,14 @@ export function ChatView({
         username={username}
         onSync={onSync}
         onSeek={onSeek}
+        typing={typing.length ? `${typing.join(', ')} ${typing.length > 1 ? 'are' : 'is'} typing...` : ''}
         onReply={(message) => {
           id.current = '';
           setReplyTo(message);
           input.current?.focus();
         }}
       />
-      <output className="min-h-5 text-sm text-muted-foreground">
-        {error || (typing.length ? `${typing.join(', ')} ${typing.length > 1 ? 'are' : 'is'} typing...` : '')}
-      </output>
+      <output className="text-sm text-muted-foreground empty:sr-only">{error || null}</output>
       {replyTo && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <span className="min-w-0 flex-1 truncate">Replying to {replyTo.sender}: {replyTo.text}</span>

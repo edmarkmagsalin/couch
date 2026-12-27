@@ -11,6 +11,8 @@ interface MessagesProps {
   onSync?: (username: string) => void;
   /** Leave out to show video times as plain text. */
   onSeek?: (seconds: number) => void;
+  /** Who is typing, shown as the last item. */
+  typing?: string;
   className?: string;
 }
 
@@ -26,13 +28,20 @@ function timed(text: string, onSeek?: (seconds: number) => void) {
   )));
 }
 
-export function Messages({ messages, username, onReply, onSync, onSeek, className }: MessagesProps) {
+export function Messages({ messages, username, onReply, onSync, onSeek, typing, className }: MessagesProps) {
   const log = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id;
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [lastId]);
+
+  // Follows the typing line only when already at the end, so reading older messages isn't interrupted.
+  useEffect(() => {
+    const element = log.current;
+    if (!element || !typing) return;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight < 80) element.scrollTop = element.scrollHeight;
+  }, [typing]);
 
   return (
     <div ref={log} className={cn(
@@ -89,6 +98,10 @@ export function Messages({ messages, username, onReply, onSync, onSeek, classNam
           </div>
         );
       })}
+      {/* Stays mounted so screen readers hear it. Takes no space while empty. */}
+      <output className="w-fit shrink-0 rounded-xl bg-secondary px-3 py-1.5 text-sm text-muted-foreground empty:sr-only">
+        {typing || null}
+      </output>
     </div>
   );
 }

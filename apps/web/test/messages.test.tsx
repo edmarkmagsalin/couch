@@ -29,4 +29,17 @@ describe('messages', () => {
     expect(html).toContain('Seen by Ana<');
     expect(html.match(/Seen by/g)).toHaveLength(1);
   });
+
+  it('shows who is typing as the last item in the log', () => {
+    const html = renderToStaticMarkup(
+      <Messages
+        username="Ben"
+        onReply={() => {}}
+        typing="Ana is typing..."
+        messages={[{ id: '1', sender: 'Ana', text: 'Ready?', time: 1 }]}
+      />,
+    );
+    expect(html).toContain('Ana is typing...</output></div>');
+    expect(html.indexOf('Ready?')).toBeLessThan(html.indexOf('Ana is typing...'));
+  });
 });
