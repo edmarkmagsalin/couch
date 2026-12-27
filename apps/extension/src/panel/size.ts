@@ -42,8 +42,10 @@ export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeigh
 export const MIN_OPACITY = 40;
 const MIN = 280;
 const TAB_HEIGHT = 52;
-/** Leaves room for a few messages under the controls. */
-const FLOAT_MIN_HEIGHT = 440;
+/** Leaves room for a few messages once the controls are tucked away. */
+const FLOAT_MIN_HEIGHT = 240;
+/** A panel lower than this tucks its controls away in a room. */
+export const SHORT_HEIGHT = 440;
 /** The space around the floating panel, on both sides together. */
 const FLOAT_GAP = 24;
 /** How close to an edge the pointer has to be to dock. */

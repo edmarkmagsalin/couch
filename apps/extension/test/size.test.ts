@@ -97,7 +97,7 @@ describe('edge tab', () => {
 });
 
 describe('smallest floating panel', () => {
-  it('keeps enough height for the chat', () => {
-    expect(fit({ ...DEFAULT_SIZE, floatHeight: 100 }, 'float', screen).height).toBe(440);
+  it('shrinks to a few messages', () => {
+    expect(fit({ ...DEFAULT_SIZE, floatHeight: 100 }, 'float', screen).height).toBe(240);
   });
 });

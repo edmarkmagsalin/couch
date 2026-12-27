@@ -1,6 +1,6 @@
 import { Button, cn, type Theme, type ThemeTarget } from '@couch/ui';
-import { PanelLeft, PanelRight, PictureInPicture2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronDown, PanelLeft, PanelRight, PictureInPicture2, X } from 'lucide-react';
+import { useEffect, useState, type PointerEvent } from 'react';
 import { DOCKS, useDock, type Dock } from './dock';
 import { startDrag, type Drag } from './drag';
 import { EdgeTab } from './EdgeTab';
@@ -9,7 +9,8 @@ import { ResizeGrip } from './ResizeGrip';
 import { Settings } from './Settings';
 import { isToggleShortcut } from './shortcut';
 import { ShrinkPage } from './ShrinkPage';
-import { HANDLES, fit, place } from './size';
+import { HANDLES, SHORT_HEIGHT, fit, place } from './size';
+import { tucked, useTuck } from './tuck';
 import { NONE_UNREAD } from './unread';
 import { useSize } from './useSize';
 
@@ -35,6 +36,8 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hidden, setHidden] = useState(startHidden);
   const [unread, setUnread] = useState(NONE_UNREAD);
+  const [inRoom, setInRoom] = useState(false);
+  const top = useTuck();
 
   useEffect(() => onHidden(hidden), [hidden]);
 
@@ -59,6 +62,11 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
   const dock = drag ? 'float' : savedDock;
   const shown = fit(size, dock, screen);
   const at = dock === 'float' ? place(drag ? { ...size, position: drag.position } : size, shown, screen) : null;
+
+  // The lobby keeps its title bar.
+  const short = inRoom && shown.height < SHORT_HEIGHT;
+  const grab = (event: PointerEvent<HTMLElement>) =>
+    startDrag(event, { dock: savedDock, size, screen, onMove: setDrag, onEnd: drop });
 
   const drop = (dropped: Drag | null) => {
     setDrag(null);
@@ -87,10 +95,27 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
         }}
       >
         <div aria-hidden="true" className="backdrop-glow" />
+        {short && (
+          // Padded, so the arrow stays clear of the top resize handle.
+          <div {...top.props} className="flex shrink-0 cursor-move touch-none justify-center pt-2 select-none" onPointerDown={grab}>
+            <button
+              type="button" aria-label="Show panel header" title="Show panel header" onClick={top.show}
+              className="flex h-5 w-16 cursor-pointer items-center justify-center text-muted-foreground"
+            >
+              <ChevronDown aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        )}
         <header
+          {...(short ? top.props : undefined)}
           // More room when floating, so the corner handles clear the buttons.
-          className={cn('relative z-20 flex cursor-move touch-none items-center gap-1 border-b p-2 select-none', dock === 'float' && 'p-3')}
-          onPointerDown={(event) => startDrag(event, { dock: savedDock, size, screen, onMove: setDrag, onEnd: drop })}
+          className={cn(
+            'relative z-20 flex cursor-move touch-none items-center gap-1 border-b p-2 select-none',
+            dock === 'float' && 'p-3',
+            // A set height, so the room row can sit right under it.
+            short && cn('absolute inset-x-0 top-0 h-14', tucked(top.shown)),
+          )}
+          onPointerDown={grab}
         >
           <strong className="flex-1 text-xl text-primary">couch</strong>
           {DOCKS.map((option) => {
@@ -113,7 +138,9 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
             <X aria-hidden="true" />
           </Button>
         </header>
-        <PanelRoom wide={shown.width > 560} hidden={hidden} onUnread={setUnread} />
+        <PanelRoom
+          wide={shown.width > 560} short={short} top={top} hidden={hidden} onUnread={setUnread} onInRoom={setInRoom}
+        />
         {/* Last, so it isn't the first thing the keyboard reaches. */}
         {(dock === 'float' ? HANDLES : [undefined]).map((handle) => (
           <ResizeGrip

@@ -9,13 +9,19 @@ import { useCleared } from './cleared';
 import { PanelChat } from './PanelChat';
 import { inviteCode, inviteLink, remoteLink } from './remote-link';
 import { RoomQr } from './RoomQr';
+import { tucked, type useTuck } from './tuck';
 import type { Unread } from './unread';
 
 const NOTE_MS = 3_000;
 
 /** The lobby, or the room this browser is in. Follows changes made in other tabs too. */
-export function PanelRoom({ wide, hidden, onUnread }: {
+export function PanelRoom({ wide: roomy, short, top, hidden, onUnread, onInRoom }: {
   wide: boolean;
+  /** Tucks the room row and emoji bar away. */
+  short: boolean;
+  /** Shows the room row together with the header. */
+  top: ReturnType<typeof useTuck>;
+  onInRoom: (inRoom: boolean) => void;
   hidden: boolean;
   onUnread: (unread: Unread) => void;
 }) {
@@ -30,6 +36,10 @@ export function PanelRoom({ wide, hidden, onUnread }: {
   const [qr, setQr] = useState(false);
   const [latest, setLatest] = useState(0);
   const cleared = useCleared(room?.code ?? '');
+  // A short panel has no height to spare for a column beside the chat.
+  const wide = roomy && !short;
+
+  useEffect(() => onInRoom(!!room), [!!room]);
 
   // A hidden panel can't show the modal, but the modal would still block the page.
   useEffect(() => {
@@ -118,7 +128,14 @@ export function PanelRoom({ wide, hidden, onUnread }: {
 
   return (
     <div className={cn('flex min-h-0 flex-1', wide ? 'flex-row' : 'flex-col')}>
-      <div className={cn('flex flex-wrap items-center gap-2 p-2', wide ? 'w-52 shrink-0 content-start overflow-auto border-r' : 'border-b')}>
+      <div
+        {...(short ? top.props : undefined)}
+        className={cn(
+          'flex flex-wrap items-center gap-2 p-2',
+          wide ? 'w-52 shrink-0 content-start overflow-auto border-r' : 'border-b',
+          short && cn('absolute inset-x-0 top-14 z-20', tucked(top.shown)),
+        )}
+      >
         <div className={cn('min-w-0', wide ? 'basis-full' : 'flex-1')}>
           <h1 className="font-semibold">Room {room.code}</h1>
           {live && !live.problem && live.online.length ? (
@@ -151,8 +168,9 @@ export function PanelRoom({ wide, hidden, onUnread }: {
         >
           <LogOut aria-hidden="true" />
         </Button>
-        {qr && link && <RoomQr link={link} username={room.username} onClose={() => setQr(false)} />}
       </div>
+      {/* Outside the room row, which can be invisible. */}
+      {qr && link && <RoomQr link={link} username={room.username} onClose={() => setQr(false)} />}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {error && <output className="px-3 pt-2 text-sm text-destructive">{error}</output>}
         {/* Floats over the chat, so it takes none of its height. */}
@@ -168,7 +186,7 @@ export function PanelRoom({ wide, hidden, onUnread }: {
           </div>
         )}
         <PanelChat
-          key={room.code} room={room} since={cleared.since} hidden={hidden} onUnread={onUnread} onLatest={setLatest}
+          key={room.code} room={room} short={short} since={cleared.since} hidden={hidden} onUnread={onUnread} onLatest={setLatest}
           onRemote={() => {
             setQr(!!link);
             setNote({ text: link ? '' : 'Remote isn’t set up yet.' });

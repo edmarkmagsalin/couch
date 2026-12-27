@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHAT_PORT, type ChatSignal, type ChatUpdate } from '../chat-feed';
 import type { PanelReply, PanelRequest } from '../panel-messages';
 import { fly, isReaction } from './reactions';
+import { TuckedRow } from './tuck';
 import { NONE_UNREAD, summarize, unreadMessages, type Unread } from './unread';
 
 async function ask(request: PanelRequest) {
@@ -15,8 +16,10 @@ async function ask(request: PanelRequest) {
 const send = (message: OutgoingMessage) => ask({ type: 'send', message });
 
 /** The service worker holds the connection; this only shows what it sends. */
-export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }: {
+export function PanelChat({ room, short, since, hidden, onUnread, onLatest, onRemote }: {
   room: Membership;
+  /** Tucks the emoji bar away. */
+  short: boolean;
   /** Messages up to this time were cleared. `null` while it is being read. */
   since: number | null;
   /** The panel is closed. */
@@ -113,23 +116,25 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
   // Leaving the room leaves nothing to read.
   useEffect(() => () => onUnread(NONE_UNREAD), []);
 
+  const reactions = (
+    <>
+      <EmojiBar onPick={react} />
+      <Button
+        variant="glass" size="icon" className="size-8 shrink-0" disabled={busy} aria-label="Check playback times" title="Check playback times"
+        onClick={() => void act({ type: 'positions', action: 'check' })}
+      >
+        <Timer aria-hidden="true" />
+      </Button>
+    </>
+  );
+
   return (
     <div ref={root} className="flex min-h-0 flex-1 flex-col">
       {problem && <output className="px-3 pt-1 text-sm text-destructive">{problem}</output>}
       <ChatView
         className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
         username={room.username} messages={shown} onSync={sync} onSeek={seek}
-        actions={(
-          <>
-            <EmojiBar onPick={react} />
-            <Button
-              variant="glass" size="icon" className="size-8 shrink-0" disabled={busy} aria-label="Check playback times" title="Check playback times"
-              onClick={() => void act({ type: 'positions', action: 'check' })}
-            >
-              <Timer aria-hidden="true" />
-            </Button>
-          </>
-        )}
+        actions={short ? <TuckedRow label="Show emoji bar">{reactions}</TuckedRow> : reactions}
         // Commands from v1.18, never sent: `/remote` shows the QR code, `/seek+m:ss` moves the room.
         onSend={async (message) => {
           if (message.text.trim() === '/remote') return onRemote();
