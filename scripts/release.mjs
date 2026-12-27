@@ -6,7 +6,6 @@ import { join } from 'node:path';
 const manifestPath = 'apps/extension/public/manifest.json';
 const remote = 'couch';
 const mainBranch = 'main';
-const coAuthor = 'Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
 
 function git(args, options = {}) {
   const output = execFileSync('git', args, { encoding: 'utf8', ...options });
@@ -88,7 +87,7 @@ if (bump !== 'current') {
     git([
       'commit',
       '-m',
-      `chore: bump manifest version to ${version}\n\n${coAuthor}`
+      `chore: bump manifest version to ${version}`
     ], { stdio: 'inherit' });
   } catch (error) {
     git(['restore', '--staged', manifestPath]);
