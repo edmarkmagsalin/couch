@@ -1,9 +1,9 @@
 import { Button, cn, type Theme, type ThemeTarget } from '@couch/ui';
 import { PanelLeft, PanelRight, PictureInPicture2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Bubble } from './Bubble';
 import { DOCKS, useDock, type Dock } from './dock';
 import { startDrag, type Drag } from './drag';
+import { EdgeTab } from './EdgeTab';
 import { PanelRoom } from './PanelRoom';
 import { ResizeGrip } from './ResizeGrip';
 import { Settings } from './Settings';
@@ -107,6 +107,7 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
           <Settings
             host={host} setTheme={setTheme} opacity={size.opacity}
             onOpacity={(opacity) => save({ ...size, opacity })}
+            showTab={size.showTab} onShowTab={(showTab) => save({ ...size, showTab })}
           />
           <Button variant="ghost" size="icon" className="size-8" aria-label="Hide panel" title="Hide panel (Alt+Shift+C)" onClick={() => setHidden(true)}>
             <X aria-hidden="true" />
@@ -122,10 +123,10 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
         ))}
       </aside>
       {!hidden && dock !== 'float' && <ShrinkPage side={dock} space={shown.width} />}
-      {hidden && (
-        <Bubble
-          unread={unread} anchor={size.bubble} screen={screen}
-          onMove={(bubble) => save({ ...size, bubble })} onClick={() => setHidden(false)}
+      {hidden && size.showTab && (
+        <EdgeTab
+          unread={unread} tab={size.tab} screen={screen}
+          onMove={(tab) => save({ ...size, tab })} onClick={() => setHidden(false)}
         />
       )}
       {drag?.snap && (

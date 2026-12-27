@@ -19,7 +19,7 @@ export function PanelChat({ room, since, hidden, onUnread, onLatest, onRemote }:
   room: Membership;
   /** Messages up to this time were cleared. `null` while it is being read. */
   since: number | null;
-  /** The panel is closed to its bubble. */
+  /** The panel is closed. */
   hidden: boolean;
   onUnread: (unread: Unread) => void;
   /** The time of the newest message on show, or 0 when there is none. */

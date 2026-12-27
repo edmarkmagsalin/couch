@@ -9,14 +9,16 @@ export interface PanelSize {
   opacity: number;
   /** Top left of the floating panel. `null` until it is first moved or resized. */
   position: Point | null;
-  /** `null` until the bubble is first dragged. */
-  bubble: Anchor | null;
+  /** `null` until the edge tab is first dragged. */
+  tab: Tab | null;
+  /** Whether a closed panel leaves a tab on the screen edge. */
+  showTab: boolean;
 }
 
-/** Distances from the two nearest edges, so the bubble grows inwards as its text changes. */
-export interface Anchor extends Point {
-  fromRight: boolean;
-  fromBottom: boolean;
+export interface Tab {
+  side: Snap;
+  /** From the top of the screen. */
+  y: number;
 }
 
 export interface Point {
@@ -35,10 +37,11 @@ export interface Screen {
   height: number;
 }
 
-export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeight: 560, opacity: 100, position: null, bubble: null };
+export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeight: 560, opacity: 100, position: null, tab: null, showTab: true };
 
 export const MIN_OPACITY = 40;
 const MIN = 280;
+const TAB_HEIGHT = 52;
 /** Leaves room for a few messages under the controls. */
 const FLOAT_MIN_HEIGHT = 440;
 /** The space around the floating panel, on both sides together. */
@@ -53,8 +56,8 @@ const clamp = (value: number, min: number, max: number) =>
 export function parseSize(value: unknown): PanelSize {
   const saved = (value ?? {}) as Partial<Record<keyof PanelSize, unknown>>;
   const point = saved.position as Partial<Point> | null | undefined;
-  const bubble = saved.bubble as Partial<Anchor> | null | undefined;
-  const read = (key: Exclude<keyof PanelSize, 'position' | 'bubble'>) => {
+  const tab = saved.tab as Partial<Tab> | null | undefined;
+  const read = (key: Exclude<keyof PanelSize, 'position' | 'tab' | 'showTab'>) => {
     const number = saved[key];
     return typeof number === 'number' && Number.isFinite(number) ? number : DEFAULT_SIZE[key];
   };
@@ -62,9 +65,10 @@ export function parseSize(value: unknown): PanelSize {
     width: read('width'), floatWidth: read('floatWidth'), floatHeight: read('floatHeight'),
     opacity: clamp(read('opacity'), MIN_OPACITY, 100),
     position: Number.isFinite(point?.x) && Number.isFinite(point?.y) ? { x: point!.x!, y: point!.y! } : null,
-    bubble: Number.isFinite(bubble?.x) && Number.isFinite(bubble?.y)
-      ? { x: bubble!.x!, y: bubble!.y!, fromRight: !!bubble!.fromRight, fromBottom: !!bubble!.fromBottom }
+    tab: (tab?.side === 'left' || tab?.side === 'right') && Number.isFinite(tab.y)
+      ? { side: tab.side, y: tab.y! }
       : null,
+    showTab: saved.showTab !== false,
   };
 }
 
@@ -93,32 +97,13 @@ export function snapAt({ x }: Point, screen: Screen): Snap | null {
   return screen.width - x < SNAP ? 'right' : null;
 }
 
-/** Where a box dropped at `left`, `top` stays, kept on screen. */
-export function anchorAt({ x: left, y: top }: Point, box: Screen, screen: Screen): Anchor {
-  const x = clamp(left, 0, screen.width - box.width);
-  const y = clamp(top, 0, screen.height - box.height);
-  const fromRight = x + box.width / 2 > screen.width / 2;
-  const fromBottom = y + box.height / 2 > screen.height / 2;
-  return {
-    x: fromRight ? screen.width - x - box.width : x,
-    y: fromBottom ? screen.height - y - box.height : y,
-    fromRight,
-    fromBottom,
-  };
+/** Where a tab dropped with the pointer at `x` and its top at `y` stays: the nearer side. */
+export function tabAt({ x, y }: Point, screen: Screen): Tab {
+  return { side: x < screen.width / 2 ? 'left' : 'right', y: tabTop(y, screen) };
 }
 
-/** CSS offsets for a saved bubble. A smaller screen pulls it back in. */
-export function anchorStyle({ x, y, fromRight, fromBottom }: Anchor, screen: Screen) {
-  // Enough of the bubble to see and grab.
-  const horizontal = clamp(x, 0, screen.width - 48);
-  const vertical = clamp(y, 0, screen.height - 48);
-  return {
-    left: fromRight ? 'auto' : horizontal,
-    right: fromRight ? horizontal : 'auto',
-    top: fromBottom ? 'auto' : vertical,
-    bottom: fromBottom ? vertical : 'auto',
-  };
-}
+/** Keeps the whole tab on screen, also on a smaller one. */
+export const tabTop = (y: number, screen: Screen) => clamp(y, 0, screen.height - TAB_HEIGHT);
 
 /** The size after the grip moved by `dx` and `dy` pixels. `handle` is for the floating panel. */
 export function resize(

@@ -12,10 +12,12 @@ interface SettingsProps {
   setTheme: (theme: Theme | null) => void;
   opacity: number;
   onOpacity: (opacity: number) => void;
+  showTab: boolean;
+  onShowTab: (showTab: boolean) => void;
 }
 
 /** Only mounted while open, so it reads the theme as it is now. */
-function Menu({ host, setTheme, opacity, onOpacity }: SettingsProps) {
+function Menu({ host, setTheme, opacity, onOpacity, showTab, onShowTab }: SettingsProps) {
   const [theme, setChosen] = useState(host.dataset.theme ?? null);
 
   return (
@@ -47,6 +49,13 @@ function Menu({ host, setTheme, opacity, onOpacity }: SettingsProps) {
           // Saved as it changes: keyboards and screen readers have no "drop".
           onChange={(event) => onOpacity(Number(event.target.value))}
         />
+      </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox" className="accent-primary" checked={showTab}
+          onChange={(event) => onShowTab(event.target.checked)}
+        />
+        Show edge tab when closed
       </label>
     </div>
   );

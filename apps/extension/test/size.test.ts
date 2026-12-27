@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorAt, anchorStyle, DEFAULT_SIZE, fit, parseSize, place, resize, snapAt } from '../src/panel/size';
+import { DEFAULT_SIZE, fit, parseSize, place, resize, snapAt, tabAt, tabTop } from '../src/panel/size';
 
 const screen = { width: 1200, height: 800 };
 
@@ -77,18 +77,22 @@ describe('panel size', () => {
   });
 });
 
-describe('bubble position', () => {
-  const box = { width: 150, height: 40 };
-
-  it('is saved from the nearest edges', () => {
-    expect(anchorAt({ x: 20, y: 30 }, box, screen)).toEqual({ x: 20, y: 30, fromRight: false, fromBottom: false });
-    expect(anchorAt({ x: 1000, y: 700 }, box, screen)).toEqual({ x: 50, y: 60, fromRight: true, fromBottom: true });
+describe('edge tab', () => {
+  it('stays on the nearer side', () => {
+    expect(tabAt({ x: 100, y: 30 }, screen)).toEqual({ side: 'left', y: 30 });
+    expect(tabAt({ x: 900, y: 30 }, screen)).toEqual({ side: 'right', y: 30 });
   });
 
   it('stays on screen', () => {
-    expect(anchorAt({ x: 5000, y: -20 }, box, screen)).toEqual({ x: 0, y: 0, fromRight: true, fromBottom: false });
-    const saved = { x: 900, y: 10, fromRight: true, fromBottom: false };
-    expect(anchorStyle(saved, { width: 400, height: 600 })).toEqual({ left: 'auto', right: 352, top: 10, bottom: 'auto' });
+    expect(tabAt({ x: 0, y: -20 }, screen).y).toBe(0);
+    expect(tabTop(5000, screen)).toBe(748);
+  });
+
+  it('is shown unless turned off, and ignores a half saved place', () => {
+    expect(parseSize({ tab: { side: 'top', y: 5 } }).tab).toBe(null);
+    expect(parseSize({ tab: { side: 'left', y: 5 } }).tab).toEqual({ side: 'left', y: 5 });
+    expect(parseSize({}).showTab).toBe(true);
+    expect(parseSize({ showTab: false }).showTab).toBe(false);
   });
 });
 
