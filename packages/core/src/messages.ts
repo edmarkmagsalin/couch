@@ -1,13 +1,13 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { CHAT_HISTORY_LIMIT, normalizeReply } from './chat';
 import type { Membership } from './membership';
-import type { ChatMessage, PositionCheck, ReplyReference } from './types';
+import type { ChatMessage, MessageReaction, PositionCheck, ReplyReference } from './types';
 
 export const NAME_MAX_LENGTH = 15;
 export const MESSAGE_MAX_LENGTH = 2000;
 
 const DUPLICATE_KEY = '23505';
-const COLUMNS = 'id, sender, body, reply_to, highlighted_usernames, created_at, data, message_seen(username)';
+const COLUMNS = 'id, sender, body, reply_to, highlighted_usernames, created_at, data, message_seen(username), message_reactions(username, emoji)';
 
 interface MessageRow {
   id: string;
@@ -18,6 +18,7 @@ interface MessageRow {
   created_at: string;
   data: (PositionCheck & { kind: 'positions' }) | null;
   message_seen: { username: string }[];
+  message_reactions: MessageReaction[];
 }
 
 function toMessage(row: MessageRow): ChatMessage {
@@ -29,6 +30,7 @@ function toMessage(row: MessageRow): ChatMessage {
     time: Date.parse(row.created_at),
     seenBy: row.message_seen.map(({ username }) => username),
     ...(replyTo ? { replyTo } : {}),
+    ...(row.message_reactions.length ? { reactions: row.message_reactions } : {}),
     ...(row.data?.kind === 'positions'
       ? { positionCheck: { heading: row.data.heading, syncTarget: row.data.syncTarget, positions: row.data.positions } }
       : {}),
@@ -72,9 +74,20 @@ export async function sendMessage(
   if (error && error.code !== DUPLICATE_KEY) throw error;
 }
 
+/** Sets or changes this person’s reaction. `null` removes it. */
+export async function reactToMessage(
+  client: SupabaseClient,
+  code: string,
+  messageId: string,
+  emoji: string | null,
+): Promise<void> {
+  const { error } = await client.rpc('react_to_message', { code, message_id: messageId, emoji });
+  if (error) throw error;
+}
+
 /**
  * Calls `onMessage` for each new message, including this device's own, and again
- * when someone sees it. Combine the results with `mergeMessages`.
+ * when someone sees it or reacts to it. Combine the results with `mergeMessages`.
  */
 export function followMessages(
   client: SupabaseClient,

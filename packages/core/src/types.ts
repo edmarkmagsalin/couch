@@ -35,12 +35,19 @@ export interface PositionCheck {
   positions: PlayerPosition[];
 }
 
+/** One name’s reaction to a message. */
+export interface MessageReaction {
+  username: string;
+  emoji: string;
+}
+
 export interface ChatMessage {
   id?: string;
   sender: string;
   text: string;
   time: number;
   seenBy?: string[];
+  reactions?: MessageReaction[];
   replyTo?: ReplyReference;
   highlightedUsernames?: string[];
   positionCheck?: PositionCheck;
