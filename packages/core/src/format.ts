@@ -47,3 +47,34 @@ export function splitTimestamps(text: string): TextPart[] {
   if (end < text.length) parts.push({ text: text.slice(end) });
   return parts;
 }
+
+export interface LinkPart {
+  text: string;
+  /** Set when this part is a web address. */
+  url?: string;
+}
+
+/** Drops punctuation that ends the sentence, not the address. */
+function trimLink(link: string): string {
+  let url = link;
+  while (/[.,;:!?'\]]$/.test(url) || (url.endsWith(')') && url.split(')').length > url.split('(').length)) {
+    url = url.slice(0, -1);
+  }
+  return url;
+}
+
+/** Cuts text around `http://` and `https://` addresses. */
+export function splitLinks(text: string): LinkPart[] {
+  const parts: LinkPart[] = [];
+  let end = 0;
+  for (const match of text.matchAll(/\bhttps?:\/\/[^\s<>"]+/gi)) {
+    const url = trimLink(match[0]);
+    // Nothing after the slashes isn't an address.
+    if (/^https?:\/\/$/i.test(url)) continue;
+    if (match.index > end) parts.push({ text: text.slice(end, match.index) });
+    parts.push({ text: url, url });
+    end = match.index + url.length;
+  }
+  if (end < text.length) parts.push({ text: text.slice(end) });
+  return parts;
+}

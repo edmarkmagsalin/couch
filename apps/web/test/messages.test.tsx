@@ -59,4 +59,25 @@ describe('messages', () => {
     expect(html).toContain('aria-label="🔥 from Ben, Cy"');
     expect(html).toContain('🔥 2');
   });
+
+  it('opens links in a new tab, but not in quoted reply text', () => {
+    const html = renderToStaticMarkup(
+      <Messages
+        username="Ben"
+        onReply={() => {}}
+        onSeek={() => {}}
+        messages={[
+          { id: '1', sender: 'System', text: 'See https://a.com', time: 1 },
+          {
+            id: '2', sender: 'Ana', text: 'At 1:05 see https://b.com/x?t=2:00', time: 2,
+            replyTo: { id: '0', sender: 'Ben', text: 'https://quoted.com' },
+          },
+        ]}
+      />,
+    );
+    expect(html.match(/<a href=/g)).toHaveLength(2);
+    expect(html).toContain('href="https://b.com/x?t=2:00" target="_blank" rel="noopener noreferrer"');
+    expect(html).not.toContain('href="https://quoted.com"');
+    expect(html.match(/Move the room to/g)).toHaveLength(1);
+  });
 });

@@ -1,6 +1,6 @@
-import { isEmojiOnly, REACTIONS, splitTimestamps, type ChatMessage } from '@couch/core';
+import { isEmojiOnly, REACTIONS, splitLinks, splitTimestamps, type ChatMessage } from '@couch/core';
 import { Reply } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { Button } from './components/button';
 import { cn } from './lib/cn';
 import { ReactionPicker } from './reaction-picker';
@@ -17,6 +17,14 @@ interface MessagesProps {
   /** Who is typing, shown as the last item. */
   typing?: string;
   className?: string;
+}
+
+/** Message text with clickable links and, when seeking is offered, video times. */
+function rich(text: string, onSeek?: (seconds: number) => void) {
+  // Links are cut out first, so a time inside an address stays part of it.
+  return splitLinks(text).map(({ text: part, url }, index) => (url ? (
+    <a key={index} href={url} target="_blank" rel="noopener noreferrer" className="underline [overflow-wrap:anywhere]">{part}</a>
+  ) : <Fragment key={index}>{timed(part, onSeek)}</Fragment>));
 }
 
 function timed(text: string, onSeek?: (seconds: number) => void) {
@@ -66,7 +74,7 @@ export function Messages({ messages, username, onReply, onReact, onSync, onSeek,
           const target = message.positionCheck?.syncTarget;
           return (
             <div key={message.id} className="flex flex-col items-center gap-1 text-center">
-              <p className="text-sm whitespace-pre-line text-muted-foreground">{timed(message.text, onSeek)}</p>
+              <p className="text-sm whitespace-pre-line text-muted-foreground">{rich(message.text, onSeek)}</p>
               {target && onSync && <Button onClick={() => onSync(target)}>Sync everyone to {target}</Button>}
             </div>
           );
@@ -102,7 +110,7 @@ export function Messages({ messages, username, onReply, onReact, onSync, onSeek,
                     {message.replyTo.sender}: {message.replyTo.text}
                   </span>
                 )}
-                {emoji ? <span className="block text-[32px] leading-tight">{message.text}</span> : timed(message.text, onSeek)}
+                {emoji ? <span className="block text-[32px] leading-tight">{message.text}</span> : rich(message.text, onSeek)}
               </div>
               {react ? (
                 <div className="flex shrink-0 flex-col">
