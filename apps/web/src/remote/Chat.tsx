@@ -1,4 +1,4 @@
-import { sendMessage, type ChatMessage, type Membership } from '@couch/core';
+import { reactToMessage, sendMessage, type ChatMessage, type Membership } from '@couch/core';
 import { Button, Card, ChatView, EmojiBar, newMessageId } from '@couch/ui';
 import { Timer } from 'lucide-react';
 import { useState } from 'react';
@@ -24,12 +24,19 @@ export function Chat({ membership, onCheckTimes, checkDisabled, ...props }: Chat
       .catch(() => setProblem('Message not sent. Try again.'));
   };
 
+  const reactTo = (message: ChatMessage, emoji: string | null) => {
+    setProblem('');
+    void reactToMessage(getClient(), membership.code, message.id!, emoji)
+      .catch(() => setProblem('Reaction not saved. Try again.'));
+  };
+
   return (
     <Card>
       {problem && <output className="text-sm text-destructive">{problem}</output>}
       <ChatView
         {...props}
         username={membership.username}
+        onReact={reactTo}
         onSend={(message) => sendMessage(getClient(), membership, message)}
         actions={(
           <>
