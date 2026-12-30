@@ -24,6 +24,9 @@ FEATURES
 • Play, pause and seek stay in sync
 • Check where everyone is and catch up together
 • Chat with replies, emoji reactions, typing and seen marks
+• Clickable links in chat
+• Unread count on the toolbar icon
+• The icon turns red on the tab you’re syncing
 • Reactions that fly over the video
 • Click a time in the chat to jump there
 • Dock the panel left or right, or let it float
