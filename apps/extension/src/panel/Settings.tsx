@@ -19,6 +19,8 @@ interface SettingsProps {
 /** Only mounted while open, so it reads the theme as it is now. */
 function Menu({ host, setTheme, opacity, onOpacity, showTab, onShowTab }: SettingsProps) {
   const [theme, setChosen] = useState(host.dataset.theme ?? null);
+  // Gone in a page left open after the extension was reloaded or removed.
+  const version = chrome.runtime?.id ? chrome.runtime.getManifest().version : '';
 
   return (
     <div
@@ -57,6 +59,7 @@ function Menu({ host, setTheme, opacity, onOpacity, showTab, onShowTab }: Settin
         />
         Show edge tab when closed
       </label>
+      {version && <p className="text-xs text-muted-foreground">Couch v{version}</p>}
     </div>
   );
 }
