@@ -93,6 +93,8 @@ describe('edge tab', () => {
     expect(parseSize({ tab: { side: 'left', y: 5 } }).tab).toEqual({ side: 'left', y: 5 });
     expect(parseSize({}).showTab).toBe(true);
     expect(parseSize({ showTab: false }).showTab).toBe(false);
+    expect(parseSize({}).flying).toBe(true);
+    expect(parseSize({ flying: false }).flying).toBe(false);
   });
 });
 

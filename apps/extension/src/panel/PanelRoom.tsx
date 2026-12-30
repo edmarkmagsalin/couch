@@ -15,7 +15,7 @@ import type { Unread } from './unread';
 const NOTE_MS = 3_000;
 
 /** The lobby, or the room this browser is in. Follows changes made in other tabs too. */
-export function PanelRoom({ wide: roomy, short, top, hidden, onUnread, onInRoom }: {
+export function PanelRoom({ wide: roomy, short, top, hidden, flying, onUnread, onInRoom }: {
   wide: boolean;
   /** Tucks the room row and emoji bar away. */
   short: boolean;
@@ -23,6 +23,7 @@ export function PanelRoom({ wide: roomy, short, top, hidden, onUnread, onInRoom 
   top: ReturnType<typeof useTuck>;
   onInRoom: (inRoom: boolean) => void;
   hidden: boolean;
+  flying: boolean;
   onUnread: (unread: Unread) => void;
 }) {
   // `undefined` while storage is being read.
@@ -186,7 +187,7 @@ export function PanelRoom({ wide: roomy, short, top, hidden, onUnread, onInRoom 
           </div>
         )}
         <PanelChat
-          key={room.code} room={room} short={short} since={cleared.since} hidden={hidden} onUnread={onUnread} onLatest={setLatest}
+          key={room.code} room={room} short={short} since={cleared.since} hidden={hidden} flying={flying} onUnread={onUnread} onLatest={setLatest}
           onRemote={() => {
             setQr(!!link);
             setNote({ text: link ? '' : 'Remote isn’t set up yet.' });

@@ -16,7 +16,7 @@ async function ask(request: PanelRequest) {
 const send = (message: OutgoingMessage) => ask({ type: 'send', message });
 
 /** The service worker holds the connection; this only shows what it sends. */
-export function PanelChat({ room, short, since, hidden, onUnread, onLatest, onRemote }: {
+export function PanelChat({ room, short, since, hidden, flying, onUnread, onLatest, onRemote }: {
   room: Membership;
   /** Tucks the emoji bar away. */
   short: boolean;
@@ -24,6 +24,8 @@ export function PanelChat({ room, short, since, hidden, onUnread, onLatest, onRe
   since: number | null;
   /** The panel is closed. */
   hidden: boolean;
+  /** Reactions fly over the video. */
+  flying: boolean;
   onUnread: (unread: Unread) => void;
   /** The time of the newest message on show, or 0 when there is none. */
   onLatest: (time: number) => void;
@@ -31,6 +33,9 @@ export function PanelChat({ room, short, since, hidden, onUnread, onLatest, onRe
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [typing, setTyping] = useState<string[]>([]);
+  // Read by the listener below, which outlives a change of the setting.
+  const flies = useRef(flying);
+  flies.current = flying;
   const link = useRef<chrome.runtime.Port | null>(null);
   const read = useRef(new Set<string>());
   const root = useRef<HTMLDivElement>(null);
@@ -78,7 +83,7 @@ export function PanelChat({ room, short, since, hidden, onUnread, onLatest, onRe
         setMessages(update.messages);
         setTyping(update.typing);
         const layer = root.current?.getRootNode();
-        if (layer && update.fresh && isReaction(update.fresh)) fly(layer, update.fresh.text.trim());
+        if (flies.current && layer && update.fresh && isReaction(update.fresh)) fly(layer, update.fresh.text.trim());
       });
       // The service worker restarted: connect again.
       port.onDisconnect.addListener(() => {

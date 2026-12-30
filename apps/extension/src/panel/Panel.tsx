@@ -133,13 +133,14 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
             host={host} setTheme={setTheme} opacity={size.opacity}
             onOpacity={(opacity) => save({ ...size, opacity })}
             showTab={size.showTab} onShowTab={(showTab) => save({ ...size, showTab })}
+            flying={size.flying} onFlying={(flying) => save({ ...size, flying })}
           />
           <Button variant="ghost" size="icon" className="size-8" aria-label="Hide panel" title="Hide panel (Alt+Shift+C)" onClick={() => setHidden(true)}>
             <X aria-hidden="true" />
           </Button>
         </header>
         <PanelRoom
-          wide={shown.width > 560} short={short} top={top} hidden={hidden} onUnread={setUnread} onInRoom={setInRoom}
+          wide={shown.width > 560} short={short} top={top} hidden={hidden} flying={size.flying} onUnread={setUnread} onInRoom={setInRoom}
         />
         {/* Last, so it isn't the first thing the keyboard reaches. */}
         {(dock === 'float' ? HANDLES : [undefined]).map((handle) => (

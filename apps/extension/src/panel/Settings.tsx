@@ -14,10 +14,12 @@ interface SettingsProps {
   onOpacity: (opacity: number) => void;
   showTab: boolean;
   onShowTab: (showTab: boolean) => void;
+  flying: boolean;
+  onFlying: (flying: boolean) => void;
 }
 
 /** Only mounted while open, so it reads the theme as it is now. */
-function Menu({ host, setTheme, opacity, onOpacity, showTab, onShowTab }: SettingsProps) {
+function Menu({ host, setTheme, opacity, onOpacity, showTab, onShowTab, flying, onFlying }: SettingsProps) {
   const [theme, setChosen] = useState(host.dataset.theme ?? null);
   // Gone in a page left open after the extension was reloaded or removed.
   const version = chrome.runtime?.id ? chrome.runtime.getManifest().version : '';
@@ -58,6 +60,13 @@ function Menu({ host, setTheme, opacity, onOpacity, showTab, onShowTab }: Settin
           onChange={(event) => onShowTab(event.target.checked)}
         />
         Show edge tab when closed
+      </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox" className="accent-primary" checked={flying}
+          onChange={(event) => onFlying(event.target.checked)}
+        />
+        Show flying emoji
       </label>
       {version && <p className="text-xs text-muted-foreground">Couch v{version}</p>}
     </div>

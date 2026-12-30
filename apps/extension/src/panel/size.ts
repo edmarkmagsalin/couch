@@ -13,6 +13,8 @@ export interface PanelSize {
   tab: Tab | null;
   /** Whether a closed panel leaves a tab on the screen edge. */
   showTab: boolean;
+  /** Reactions fly over the video. */
+  flying: boolean;
 }
 
 export interface Tab {
@@ -37,7 +39,7 @@ export interface Screen {
   height: number;
 }
 
-export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeight: 560, opacity: 100, position: null, tab: null, showTab: true };
+export const DEFAULT_SIZE: PanelSize = { width: 340, floatWidth: 340, floatHeight: 560, opacity: 100, position: null, tab: null, showTab: true, flying: true };
 
 export const MIN_OPACITY = 40;
 const MIN = 280;
@@ -59,7 +61,7 @@ export function parseSize(value: unknown): PanelSize {
   const saved = (value ?? {}) as Partial<Record<keyof PanelSize, unknown>>;
   const point = saved.position as Partial<Point> | null | undefined;
   const tab = saved.tab as Partial<Tab> | null | undefined;
-  const read = (key: Exclude<keyof PanelSize, 'position' | 'tab' | 'showTab'>) => {
+  const read = (key: Exclude<keyof PanelSize, 'position' | 'tab' | 'showTab' | 'flying'>) => {
     const number = saved[key];
     return typeof number === 'number' && Number.isFinite(number) ? number : DEFAULT_SIZE[key];
   };
@@ -71,6 +73,7 @@ export function parseSize(value: unknown): PanelSize {
       ? { side: tab.side, y: tab.y! }
       : null,
     showTab: saved.showTab !== false,
+    flying: saved.flying !== false,
   };
 }
 
