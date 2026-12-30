@@ -1,11 +1,7 @@
-import { Button, Slider, type Theme, type ThemeTarget } from '@couch/ui';
+import { Button, Slider, ThemeSelector, type Theme, type ThemeTarget } from '@couch/ui';
 import { Settings as SettingsIcon } from 'lucide-react';
 import { useState } from 'react';
 import { MIN_OPACITY } from './size';
-
-const THEMES: { label: string; value: Theme | null }[] = [
-  { label: 'System', value: null }, { label: 'Light', value: 'light' }, { label: 'Dark', value: 'dark' },
-];
 
 interface SettingsProps {
   host: ThemeTarget;
@@ -20,7 +16,7 @@ interface SettingsProps {
 
 /** Only mounted while open, so it reads the theme as it is now. */
 function Menu({ host, setTheme, opacity, onOpacity, showTab, onShowTab, flying, onFlying }: SettingsProps) {
-  const [theme, setChosen] = useState(host.dataset.theme ?? null);
+  const [theme, setChosen] = useState((host.dataset.theme ?? null) as Theme | null);
   // Gone in a page left open after the extension was reloaded or removed.
   const version = chrome.runtime?.id ? chrome.runtime.getManifest().version : '';
 
@@ -31,21 +27,16 @@ function Menu({ host, setTheme, opacity, onOpacity, showTab, onShowTab, flying, 
       // The header drags the panel, which using a setting must not.
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <fieldset className="flex gap-3">
-        <legend className="mb-1 font-semibold">Theme</legend>
-        {THEMES.map(({ label, value }) => (
-          <label key={label} className="flex items-center gap-1">
-            <input
-              type="radio" name="couch-theme" className="accent-primary" checked={theme === value}
-              onChange={() => {
-                setChosen(value);
-                setTheme(value);
-              }}
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold">Theme</span>
+        <ThemeSelector
+          value={theme}
+          onChange={(next) => {
+            setChosen(next);
+            setTheme(next);
+          }}
+        />
+      </div>
       <label className="flex items-center gap-2">
         Opacity
         <Slider

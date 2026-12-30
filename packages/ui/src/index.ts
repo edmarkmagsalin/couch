@@ -5,6 +5,7 @@ export * from './lib/cn';
 export * from './lobby';
 export * from './theme';
 export * from './theme-toggle';
+export * from './theme-selector';
 export * from './components/slider';
 export * from './messages';
 export * from './chat';
