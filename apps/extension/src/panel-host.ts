@@ -1,4 +1,4 @@
-import { createRoom, joinRoom, leaveRoom, sendMessage, type OutgoingMessage } from '@couch/core';
+import { createRoom, joinRoom, leaveRoom, reactToMessage, sendMessage, type OutgoingMessage } from '@couch/core';
 import { CHAT_PORT, type ChatFeed, type ChatSignal } from './chat-feed';
 import { getClient } from './client';
 import { TAB_KEY, type SyncedTab } from './messages';
@@ -25,6 +25,12 @@ async function send(message: OutgoingMessage) {
   const room = await readRoom();
   if (!room) throw new Error('Not in a room');
   await sendMessage(getClient(), room, message);
+}
+
+async function react(id: string, emoji: string | null) {
+  const room = await readRoom();
+  if (!room) throw new Error('Not in a room');
+  await reactToMessage(getClient(), room.code, id, emoji);
 }
 
 /** Puts the panel back after a new page, without closing one that is still there. */
@@ -77,6 +83,7 @@ export function servePanel(chat: ChatFeed, video: VideoActions) {
     const work = async () => {
       if (request.type === 'send') return send(request.message);
       if (request.type === 'room') return changeRoom(request);
+      if (request.type === 'react') return react(request.id, request.emoji);
       if (request.type === 'seek') return video.seek(request.seconds);
       return request.action === 'check' ? video.check() : video.sync(request.username);
     };

@@ -59,6 +59,10 @@ export function PanelChat({ room, short, since, hidden, flying, onUnread, onLate
     setProblem('');
     void send({ id: newMessageId(), text, replyTo: null }).catch((error: Error) => setProblem(error.message));
   };
+  const reactTo = (message: ChatMessage, emoji: string | null) => {
+    setProblem('');
+    void ask({ type: 'react', id: message.id!, emoji }).catch(() => setProblem('Reaction not saved. Try again.'));
+  };
   const seek = (seconds: number) => void act({ type: 'seek', seconds });
 
   const signal = (message: ChatSignal) => {
@@ -138,7 +142,7 @@ export function PanelChat({ room, short, since, hidden, flying, onUnread, onLate
       {problem && <output className="px-3 pt-1 text-sm text-destructive">{problem}</output>}
       <ChatView
         className="min-h-0 flex-1 px-2 pb-2" logClassName="h-auto min-h-0 flex-1"
-        username={room.username} messages={shown} onSync={sync} onSeek={seek}
+        username={room.username} messages={shown} onSync={sync} onSeek={seek} onReact={reactTo}
         actions={short ? <TuckedRow label="Show emoji bar">{reactions}</TuckedRow> : reactions}
         // Commands from v1.18, never sent: `/remote` shows the QR code, `/seek+m:ss` moves the room.
         onSend={async (message) => {

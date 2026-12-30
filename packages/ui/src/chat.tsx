@@ -18,6 +18,8 @@ export interface ChatViewProps {
   onSend: (message: OutgoingMessage) => Promise<void>;
   /** Leave out to hide the sync button on position checks. */
   onSync?: (username: string) => void;
+  /** Leave out to hide reactions. `null` removes this person’s. */
+  onReact?: (message: ChatMessage, emoji: string | null) => void;
   /** Leave out to show video times as plain text. */
   onSeek?: (seconds: number) => void;
   /** Extra buttons above the composer. */
@@ -28,7 +30,7 @@ export interface ChatViewProps {
 
 /** The message list and composer. */
 export function ChatView({
-  username, messages, typing = [], setTyping, onSend, onSync, onSeek, actions, className, logClassName,
+  username, messages, typing = [], setTyping, onSend, onSync, onReact, onSeek, actions, className, logClassName,
 }: ChatViewProps) {
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -71,6 +73,7 @@ export function ChatView({
         messages={messages}
         username={username}
         onSync={onSync}
+        onReact={onReact}
         onSeek={onSeek}
         typing={typing.length ? `${typing.join(', ')} ${typing.length > 1 ? 'are' : 'is'} typing...` : ''}
         onReply={(message) => {

@@ -12,7 +12,9 @@ export type PanelRequest =
   | { type: 'seek'; seconds: number }
   /** Was this tab’s panel hidden before the page changed? */
   | { type: 'panel-state' }
-  | { type: 'send'; message: OutgoingMessage };
+  | { type: 'send'; message: OutgoingMessage }
+  /** `null` removes this person’s reaction. */
+  | { type: 'react'; id: string; emoji: string | null };
 
 export interface PanelReply {
   error?: string;

@@ -42,4 +42,21 @@ describe('messages', () => {
     expect(html).toContain('Ana is typing...</output></div>');
     expect(html.indexOf('Ready?')).toBeLessThan(html.indexOf('Ana is typing...'));
   });
+
+  it('counts reactions, and offers them on everything but system messages', () => {
+    const html = renderToStaticMarkup(
+      <Messages
+        username="Ben"
+        onReply={() => {}}
+        onReact={() => {}}
+        messages={[
+          { id: '1', sender: 'System', text: 'Ana joined', time: 1 },
+          { id: '2', sender: 'Ana', text: 'Ready?', time: 2, reactions: [{ username: 'Ben', emoji: '🔥' }, { username: 'Cy', emoji: '🔥' }] },
+        ]}
+      />,
+    );
+    expect(html.match(/Add reaction"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="🔥 from Ben, Cy"');
+    expect(html).toContain('🔥 2');
+  });
 });

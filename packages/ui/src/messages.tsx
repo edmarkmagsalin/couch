@@ -1,14 +1,17 @@
-import { isEmojiOnly, splitTimestamps, type ChatMessage } from '@couch/core';
+import { isEmojiOnly, REACTIONS, splitTimestamps, type ChatMessage } from '@couch/core';
 import { Reply } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Button } from './components/button';
 import { cn } from './lib/cn';
+import { ReactionPicker } from './reaction-picker';
 
 interface MessagesProps {
   messages: ChatMessage[];
   username: string;
   onReply: (message: ChatMessage) => void;
   onSync?: (username: string) => void;
+  /** Leave out to hide reactions. `null` removes this person’s. */
+  onReact?: (message: ChatMessage, emoji: string | null) => void;
   /** Leave out to show video times as plain text. */
   onSeek?: (seconds: number) => void;
   /** Who is typing, shown as the last item. */
@@ -28,7 +31,7 @@ function timed(text: string, onSeek?: (seconds: number) => void) {
   )));
 }
 
-export function Messages({ messages, username, onReply, onSync, onSeek, typing, className }: MessagesProps) {
+export function Messages({ messages, username, onReply, onReact, onSync, onSeek, typing, className }: MessagesProps) {
   const log = useRef<HTMLDivElement>(null);
   const lastId = messages.at(-1)?.id;
 
@@ -43,8 +46,16 @@ export function Messages({ messages, username, onReply, onSync, onSeek, typing, 
     if (element.scrollHeight - element.scrollTop - element.clientHeight < 80) element.scrollTop = element.scrollHeight;
   }, [typing]);
 
+  // Likewise for a reaction under the newest message.
+  const lastReactions = messages.at(-1)?.reactions?.length;
+  useEffect(() => {
+    const element = log.current;
+    if (!element || !lastReactions) return;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight < 80) element.scrollTop = element.scrollHeight;
+  }, [lastReactions]);
+
   return (
-    <div ref={log} className={cn(
+    <div ref={log} data-chat-log className={cn(
         'flex h-80 flex-col gap-2 overflow-y-auto',
         // A thin see-through scrollbar, on no track.
         '[scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--muted-foreground)_40%,transparent)_transparent]',
@@ -65,6 +76,16 @@ export function Messages({ messages, username, onReply, onSync, onSeek, typing, 
         const emoji = isEmojiOnly(message.text);
         // As in v1.18: lone emoji have no bubble, unless they answer a message.
         const bare = emoji && !message.replyTo;
+        const react = message.id && onReact ? (next: string | null) => onReact(message, next) : undefined;
+        const own = message.reactions?.find((reaction) => reaction.username === username)?.emoji;
+        const reply = (
+          <Button
+            variant="ghost" size="icon" className={cn(react && 'size-7 [&_svg]:size-4')}
+            aria-label={`Reply to ${mine ? 'yourself' : message.sender}`} onClick={() => onReply(message)}
+          >
+            <Reply aria-hidden="true" />
+          </Button>
+        );
         return (
           <div key={message.id} className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
             <div className={cn('flex max-w-full items-center gap-0.5', mine && 'flex-row-reverse')}>
@@ -83,13 +104,30 @@ export function Messages({ messages, username, onReply, onSync, onSeek, typing, 
                 )}
                 {emoji ? <span className="block text-[32px] leading-tight">{message.text}</span> : timed(message.text, onSeek)}
               </div>
-              <Button
-                variant="ghost" size="icon" aria-label={`Reply to ${mine ? 'yourself' : message.sender}`}
-                onClick={() => onReply(message)}
-              >
-                <Reply aria-hidden="true" />
-              </Button>
+              {react ? (
+                <div className="flex shrink-0 flex-col">
+                  {reply}
+                  <ReactionPicker mine={own} onPick={react} />
+                </div>
+              ) : reply}
             </div>
+            {!!message.reactions?.length && (
+              <div className={cn('mt-0.5 flex flex-wrap gap-1', mine && 'justify-end')}>
+                {REACTIONS.map((option) => {
+                  const names = message.reactions!.filter((reaction) => reaction.emoji === option).map((reaction) => reaction.username);
+                  if (!names.length) return null;
+                  return (
+                    <Button
+                      key={option} variant="glass" className="h-6 gap-1 rounded-full px-2 text-sm aria-pressed:border-primary aria-pressed:bg-primary/15"
+                      title={names.join(', ')} aria-label={`${option} from ${names.join(', ')}`} aria-pressed={option === own}
+                      disabled={!react} onClick={() => react?.(option === own ? null : option)}
+                    >
+                      {option} {names.length}
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
             {mine && (
               <span className="text-xs text-muted-foreground">
                 {seen.length ? `Seen by ${seen.join(', ')}` : 'Sent'}
