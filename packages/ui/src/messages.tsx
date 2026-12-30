@@ -88,7 +88,7 @@ export function Messages({ messages, username, onReply, onReact, onSync, onSeek,
         );
         return (
           <div key={message.id} className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
-            <div className={cn('flex max-w-full items-center gap-0.5', mine && 'flex-row-reverse')}>
+            <div className={cn('flex max-w-full items-center gap-0.5 items-end', mine && 'flex-row-reverse')}>
               <div
                 className={cn(
                   'min-w-0 break-words whitespace-pre-wrap',
