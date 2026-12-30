@@ -23,12 +23,12 @@ HOW IT WORKS
 FEATURES
 • Play, pause and seek stay in sync
 • Check where everyone is and catch up together
-• Chat with replies, typing and seen marks
+• Chat with replies, emoji reactions, typing and seen marks
 • Reactions that fly over the video
 • Click a time in the chat to jump there
 • Dock the panel left or right, or let it float
 • Stays visible in fullscreen
-• Light and dark themes
+• System, light or dark theme
 • Alt+Shift+C hides or shows the panel
 
 GOOD TO KNOW

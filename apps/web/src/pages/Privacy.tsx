@@ -15,7 +15,7 @@ const sections: Section[] = [
   ],
   [
     'Who sees it',
-    'People in your room see your username, messages, seen marks, typing and online status, video title and position. Anyone with the room code can join, so share it carefully. An invite link is the video page’s address with the room code added, so that site can see the code when the link is opened.',
+    'People in your room see your username, messages, emoji reactions, seen marks, typing and online status, video title and position. Anyone with the room code can join, so share it carefully. An invite link is the video page’s address with the room code added, so that site can see the code when the link is opened.',
   ],
   [
     'Service providers',
