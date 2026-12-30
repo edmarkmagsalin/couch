@@ -24,6 +24,8 @@ export function EdgeTab({ unread: { count, preview }, tab, screen, onMove, onCli
   const hovered = useRef(false);
   const dragging = useRef(false);
   const moved = useRef(false);
+  // Just closed (this has just appeared) or just pinned: leaving doesn't fade it before then.
+  const heldUntil = useRef(Date.now() + IDLE_MS);
   const side = dragged?.side ?? tab?.side ?? 'right';
 
   /** Solid now. Fades after a while, unless it is to `stay`. */
@@ -43,7 +45,7 @@ export function EdgeTab({ unread: { count, preview }, tab, screen, onMove, onCli
     hovered.current = false;
     if (dragging.current) return;
     window.clearTimeout(timer.current);
-    setFaded(true);
+    timer.current = window.setTimeout(() => setFaded(true), Math.max(0, heldUntil.current - Date.now()));
   }
 
   function start(event: PointerEvent<HTMLButtonElement>) {
@@ -68,6 +70,7 @@ export function EdgeTab({ unread: { count, preview }, tab, screen, onMove, onCli
       button.onpointermove = button.onlostpointercapture = null;
       dragging.current = false;
       setDragged(null);
+      if (next) heldUntil.current = Date.now() + IDLE_MS;
       wake();
       if (next) onMove(next);
     };
