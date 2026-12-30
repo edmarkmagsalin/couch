@@ -1,4 +1,4 @@
-import { buttonVariants, Button, cn, ThemeToggle } from '@couch/ui';
+import { buttonVariants, Button, chooseTheme, cn, ThemeSelector, type Theme } from '@couch/ui';
 import { Download, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { STORE_URL } from '../links';
@@ -13,6 +13,8 @@ const links = [
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  // `initTheme` has already applied the saved choice. There is no document when rendered in tests.
+  const [theme, setTheme] = useState(() => (globalThis.document?.documentElement.dataset.theme ?? null) as Theme | null);
 
   return (
     <header
@@ -42,9 +44,17 @@ export function SiteHeader() {
           ))}
         </nav>
         <span className="flex-1 md:hidden" />
-        <ThemeToggle />
+        <ThemeSelector
+          value={theme}
+          onChange={(next) => {
+            chooseTheme(document.documentElement, next);
+            setTheme(next);
+          }}
+        />
         <a className={cn(buttonVariants(), 'rounded-full')} href={STORE_URL}>
-          <Download aria-hidden="true" />Get Couch
+          <Download aria-hidden="true" />
+          {/* Makes room for the theme selector on narrow phones. */}
+          <span className="max-[420px]:sr-only">Get Couch</span>
         </a>
         <Button
           variant="ghost" size="icon" className="md:hidden" aria-label="Menu" aria-controls="site-menu"

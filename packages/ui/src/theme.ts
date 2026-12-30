@@ -28,20 +28,14 @@ export function initTheme(target: ThemeTarget, storage = defaultStorage()): void
   }
 }
 
-export function toggleTheme(
-  target: ThemeTarget,
-  systemPrefersDark: boolean,
-  storage = defaultStorage(),
-): Theme {
-  const current = isTheme(target.dataset.theme)
-    ? target.dataset.theme
-    : systemPrefersDark ? 'dark' : 'light';
-  const next: Theme = current === 'dark' ? 'light' : 'dark';
-  target.dataset.theme = next;
+/** `null` follows the system again. */
+export function chooseTheme(target: ThemeTarget, theme: Theme | null, storage = defaultStorage()): void {
+  if (theme) target.dataset.theme = theme;
+  else delete target.dataset.theme;
   try {
-    storage?.setItem(THEME_STORAGE_KEY, next);
+    // An empty value isn't a theme, so `initTheme` ignores it.
+    storage?.setItem(THEME_STORAGE_KEY, theme ?? '');
   } catch {
     // The choice still applies for this visit.
   }
-  return next;
 }
