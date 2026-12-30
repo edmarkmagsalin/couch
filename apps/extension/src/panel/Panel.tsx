@@ -1,6 +1,7 @@
 import { Button, cn, type Theme, type ThemeTarget } from '@couch/ui';
 import { ChevronDown, PanelLeft, PanelRight, PictureInPicture2, X } from 'lucide-react';
 import { useEffect, useState, type PointerEvent } from 'react';
+import type { PanelRequest } from '../panel-messages';
 import { DOCKS, useDock, type Dock } from './dock';
 import { startDrag, type Drag } from './drag';
 import { EdgeTab } from './EdgeTab';
@@ -40,6 +41,14 @@ export function Panel({ host, setTheme, events, startHidden, onHidden }: PanelPr
   const top = useTuck();
 
   useEffect(() => onHidden(hidden), [hidden]);
+
+  // The toolbar icon counts too, even when the edge tab is turned off.
+  const waiting = hidden ? unread.count : 0;
+  useEffect(() => {
+    const message: PanelRequest = { type: 'unread', count: waiting };
+    // `id` is gone once the extension is reloaded or removed.
+    if (chrome.runtime?.id) void chrome.runtime.sendMessage(message).catch(() => {});
+  }, [waiting]);
 
   useEffect(() => {
     const toggle = (event: Event) => {

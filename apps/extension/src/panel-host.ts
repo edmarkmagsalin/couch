@@ -50,7 +50,7 @@ export interface VideoActions {
   seek(seconds: number): Promise<void>;
 }
 
-export function servePanel(chat: ChatFeed, video: VideoActions) {
+export function servePanel(chat: ChatFeed, video: VideoActions, showUnread: (tabId: number, count: number) => void) {
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== CHAT_PORT || port.sender?.id !== chrome.runtime.id) return;
     const panel = chat.listen((update) => port.postMessage(update));
@@ -69,7 +69,12 @@ export function servePanel(chat: ChatFeed, video: VideoActions) {
         void (request.open
           ? chrome.storage.session.set({ [panelKey(tabId)]: { hidden: !!request.hidden } })
           : chrome.storage.session.remove(panelKey(tabId)));
+        if (!request.open) showUnread(tabId, 0);
       }
+      return;
+    }
+    if (request.type === 'unread') {
+      if (sender.tab?.id !== undefined) showUnread(sender.tab.id, request.count);
       return;
     }
     if (request.type === 'panel-state') {
@@ -98,7 +103,13 @@ export function servePanel(chat: ChatFeed, video: VideoActions) {
   chrome.tabs.onUpdated.addListener((tabId, info) => {
     if (info.status !== 'complete') return;
     // Fails once the tab leaves the site the extension was allowed on.
-    void restore(tabId).catch(() => chrome.storage.session.remove(panelKey(tabId)));
+    void restore(tabId).catch(() => {
+      showUnread(tabId, 0);
+      return chrome.storage.session.remove(panelKey(tabId));
+    });
   });
-  chrome.tabs.onRemoved.addListener((tabId) => void chrome.storage.session.remove(panelKey(tabId)));
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    showUnread(tabId, 0);
+    void chrome.storage.session.remove(panelKey(tabId));
+  });
 }

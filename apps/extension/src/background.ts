@@ -16,8 +16,10 @@ import { writeStatus, type Status } from './status';
 import { servePanel } from './panel-host';
 import { createTabPlayer } from './tab-player';
 import { createTabSync } from './tab-sync';
+import { createUnreadBadge } from './unread-badge';
 
 const ALARM = 'couch-reconnect';
+const UNREAD_KEY = 'couch-unread';
 
 let status: Status = { code: '', online: [], host: '', problem: '' };
 const update = (change: Partial<Status>) => {
@@ -238,6 +240,17 @@ const readSource = () => {
   if (!positionSource) throw new Error('Still connecting. Try again.');
   return positionSource();
 };
+// White with red text, so it stands out on the red icon.
+void chrome.action.setBadgeBackgroundColor({ color: '#FFFFFF' });
+void chrome.action.setBadgeTextColor({ color: '#E50914' });
+const showUnread = createUnreadBadge({
+  setText: (text) => chrome.action.setBadgeText({ text }),
+  readOwner: async () => (await chrome.storage.session.get(UNREAD_KEY))[UNREAD_KEY] as number | undefined,
+  saveOwner: (tabId) => (tabId === null
+    ? chrome.storage.session.remove(UNREAD_KEY)
+    : chrome.storage.session.set({ [UNREAD_KEY]: tabId })),
+});
+
 servePanel(chat, {
   check: async () => checkPositions(getClient(), await readSource(), true),
   // The synced tab follows from the room's playback event, like everyone else.
@@ -249,7 +262,7 @@ servePanel(chat, {
     await tabSync.apply();
     await logPlaybackAction(getClient(), code, 'seek', seconds);
   },
-});
+}, showUnread);
 /** Forgets a saved room that has expired, so the panel shows the lobby. */
 async function checkRoom() {
   const saved = await readRoom();
@@ -286,7 +299,8 @@ const toggle = createToggle({
     ? chrome.storage.session.set({ [TAB_KEY]: tab })
     : chrome.storage.session.remove(TAB_KEY)),
   setBlocked: (tabId, blocked) => {
-    void chrome.action.setBadgeText({ tabId, text: blocked ? '!' : '' });
+    // Not '', which would hide the unread count on this tab.
+    void chrome.action.setBadgeText({ tabId, text: blocked ? '!' : undefined });
     void chrome.action.setTitle({ tabId, title: blocked ? 'Couch can’t run on this page' : 'Show or hide Couch' });
   },
 });

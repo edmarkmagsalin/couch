@@ -6,6 +6,8 @@ export type PanelRequest =
   | { type: 'room'; action: 'join'; username: string; code: string }
   | { type: 'room'; action: 'leave' }
   | { type: 'panel'; open: boolean; hidden?: boolean }
+  /** For the toolbar icon. 0 while the panel is shown. */
+  | { type: 'unread'; count: number }
   | { type: 'positions'; action: 'check' }
   /** Move everyone to this user, if they are still the furthest behind. */
   | { type: 'positions'; action: 'sync'; username: string }
