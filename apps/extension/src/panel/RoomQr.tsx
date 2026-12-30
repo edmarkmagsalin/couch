@@ -1,11 +1,22 @@
 import { Button } from '@couch/ui';
-import { X } from 'lucide-react';
+import { Link, X } from 'lucide-react';
 import { create } from 'qrcode';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Drawn here, so the link never leaves the browser. */
 export function RoomQr({ link, username, onClose }: { link: string; username: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [note, setNote] = useState('');
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setNote('Remote link copied.');
+    } catch {
+      setNote('Couldn’t copy. Select the link instead.');
+    }
+  }
+
   // No close on cleanup: removing the element is enough, and its late `close` event would shut a reopened one.
   useEffect(() => {
     if (!dialog.current!.open) dialog.current!.showModal();
@@ -36,6 +47,18 @@ export function RoomQr({ link, username, onClose }: { link: string; username: st
         <figcaption className="text-center text-sm text-muted-foreground">
           Scan to open Couch Remote as {username}.
         </figcaption>
+        <div className="flex w-full items-center gap-2">
+          {/* One click selects it all, for when copying fails. */}
+          <span className="min-w-0 flex-1 text-xs break-all text-muted-foreground select-all">{link}</span>
+          <Button
+            variant="glass" size="icon" className="size-8 shrink-0" aria-label="Copy remote link" title="Copy remote link"
+            onClick={() => void copy()}
+          >
+            <Link aria-hidden="true" />
+          </Button>
+        </div>
+        {/* Here, because the panel’s own notes are behind the modal. */}
+        <output className="text-sm empty:sr-only">{note || null}</output>
         <Button variant="glass" onClick={onClose}>
           <X aria-hidden="true" />Close
         </Button>
