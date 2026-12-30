@@ -14,6 +14,7 @@ import { createToggle } from './toggle';
 import { panelKey } from './panel-messages';
 import { writeStatus, type Status } from './status';
 import { servePanel } from './panel-host';
+import { createTabIcon } from './tab-icon';
 import { createTabPlayer } from './tab-player';
 import { createTabSync } from './tab-sync';
 import { createUnreadBadge } from './unread-badge';
@@ -25,6 +26,7 @@ let status: Status = { code: '', online: [], host: '', problem: '' };
 const update = (change: Partial<Status>) => {
   status = { ...status, ...change };
   void writeStatus(status);
+  void paintIcon();
 };
 const fail = () => update({ problem: 'Connection problem. Retrying.' });
 
@@ -90,6 +92,12 @@ async function resync() {
   if ((await readTab())?.publish) port?.postMessage({ type: 'hello' });
   else await tabSync.apply();
 }
+
+const paintIcon = createTabIcon({
+  readTab,
+  status: () => status,
+  setIcon: (tabId, path) => chrome.action.setIcon({ tabId, path }),
+});
 
 const connect = createConnector(async (next: Membership) => {
   live = null;
@@ -166,6 +174,7 @@ const sync = () => void readRoom().then((saved) => {
     live = null;
     channel = null;
     positionSource = null;
+    update({ code: '', online: [], host: '', problem: '' });
   }
   return connect(saved);
 });
@@ -214,6 +223,10 @@ chrome.runtime.onConnect.addListener((incoming) => {
 
 chrome.storage.session.onChanged.addListener((changes) => {
   const change = changes[TAB_KEY];
+  if (change) {
+    const ids = [change.oldValue, change.newValue].flatMap((tab) => (tab as SyncedTab | undefined)?.id ?? []);
+    void paintIcon(...ids);
+  }
   if (change && (change.newValue as SyncedTab | undefined)?.id !== port?.sender?.tab?.id) {
     port?.postMessage({ type: 'stop' });
     port = null;
@@ -223,6 +236,8 @@ chrome.storage.session.onChanged.addListener((changes) => {
 
 // A new page in the synced tab needs the script again. Allowed until it leaves the site.
 chrome.tabs.onUpdated.addListener((tabId, info) => {
+  // Chrome drops a tab's own icon when it loads a new page.
+  if (info.status) void paintIcon();
   if (info.status !== 'complete') return;
   void readTab().then(async (tab) => {
     if (tab?.id !== tabId) return;
